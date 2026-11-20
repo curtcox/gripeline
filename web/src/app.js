@@ -1,4 +1,5 @@
-import {createSampleChooser} from '../vendor/fragment-kit-v0.4.3/src/ai/index.js';
+import {createSampleChooser} from '../vendor/fragment-kit-v0.5.0/src/ai/index.js';
+import {openLibrary,createLibraryPanel} from '../vendor/fragment-kit-v0.5.0/src/index.js';
 import {mountClientAi,aiCallback} from './ai-client.js';
 import {config,type,urlState} from './fragment-config.js';
 if(aiCallback()) await new Promise(()=>{});
@@ -17,12 +18,12 @@ let aiUI=null,aiCatalog=[];
 let aiHold=new URL(location.href).searchParams.get('run')==='0';
 $('language').value=new URL(location.href).searchParams.get('lang')??'';$('portable').checked=new URL(location.href).searchParams.get('portable')!=='0';
 let targets={},compilerSource=null,apptronState={ready:false,reason:'Checking Apptron availability…'};
-let workspace,publishing,revision=0,loadRevision=0,timer,result=null,positions=Object.create(null),cid=null;
+let workspace,publishing,libraryPanel=null,initialOpened=null,revision=0,loadRevision=0,timer,result=null,positions=Object.create(null),cid=null;
 const worker=new Worker(new URL('./transpile.js',import.meta.url),{type:'module'});
 const report=text=>{$('diagnostics').textContent=text;};
 function invalidate() {result=null;revision++;$('run-dialog').close();$('bash').textContent='';for(const id of ['local','apptron','download-bash'])$(id).disabled=true;}
 function check(){if(aiHold)return;invalidate();$('status').textContent='Checking…';worker.postMessage({id:revision,src:source.value,lang:$('language').value,portable:$('portable').checked});}
-function edited(){publishing?.discardSnapshot();publishing?.cancelLoad();loadRevision++;cid=null;workspace?.saveDraft();invalidate();$('status').textContent='Waiting for edit…';clearTimeout(timer);if(!aiHold)timer=setTimeout(check,250);}
+function edited(){publishing?.discardSnapshot();publishing?.cancelLoad();libraryPanel?.cancelLoad();libraryPanel?.changed();loadRevision++;cid=null;workspace?.saveDraft();invalidate();$('status').textContent='Waiting for edit…';clearTimeout(timer);if(!aiHold)timer=setTimeout(check,250);}
 source.addEventListener('input',edited);$('language').onchange=edited;$('portable').onchange=edited;
 worker.onerror=event=>{invalidate();$('status').textContent='Runtime unavailable';report(event.message);};
 worker.onmessage=async({data})=>{
@@ -72,16 +73,19 @@ $('apptron').onclick=async()=>{
 };
 async function loadHash(){
   aiUI?.cancel();aiHold=new URL(location.href).searchParams.get('run')==='0';
-  publishing?.cancelLoad();publishing?.discardSnapshot();
+  publishing?.cancelLoad();publishing?.discardSnapshot();libraryPanel?.cancelLoad();
   const loading=++loadRevision;
   if(!location.hash||new URLSearchParams(location.hash.slice(1)).has('hashbin_publish'))return;
   if(location.hash.length>1500000)throw Error("Diagram link exceeds the size limit");
   const fragment=location.hash.slice(1);
+  if(fragment===cid)return;
   const state=fragment.startsWith('h1=')?unwrapDiagram(new TextDecoder('utf-8',{fatal:true}).decode(decode64(fragment.slice(3).split('&')[0]))):unwrapDiagram(new TextDecoder('utf-8',{fatal:true}).decode(await loadCID(fragment)));
   if(loading!==loadRevision)return;
   if(new TextEncoder().encode(state.src).length>1048576)throw Error("Diagram exceeds the 1 MiB limit");
   workspace?.opened();
   source.value=state.src;positions=state.pos;cid=fragment.startsWith('h1=')?null:fragment;
+  const openedArgs=fragment.startsWith('h1=')?{kind:'link'}:{kind:'cid',source:fragment};
+  if(libraryPanel)void libraryPanel.opened(state,openedArgs);else initialOpened={state,args:openedArgs};
 }
 window.addEventListener('hashchange',()=>{invalidate();loadHash().then(check).catch(error=>report(error.message));});
 try{await loadHash();check();}catch(error){invalidate();$('status').textContent='Link could not be loaded';report(error.message);}
@@ -89,27 +93,38 @@ try{
   const response=await fetch('gallery.json');if(!response.ok)throw Error('Gallery unavailable');const gallery=await response.json();
   aiCatalog=gallery.map((item,index)=>({id:String(index),title:item.name,document:{src:item.src,gripeline:{language:item.lang,portable:true,pos:{}}}}));
   for(const [index,item] of gallery.entries()) {const option=document.createElement('option');option.value=index;option.textContent=item.name;$('gallery').append(option);}
-  $('gallery').onchange=()=>{aiUI?.cancel();const item=gallery[$('gallery').value];if(!item)return;source.value=item.src;$('language').value=item.lang;positions=Object.create(null);edited();};
+  $('gallery').onchange=()=>{aiUI?.cancel();const item=gallery[$('gallery').value];if(!item)return;source.value=item.src;$('language').value=item.lang;positions=Object.create(null);void libraryPanel?.opened({src:item.src},{record:false});edited();};
 }catch{/* Gallery is optional during local source development. */}
 
-workspace=mountWorkspace({getSnapshot:()=>({src:source.value,pos:positions}),onPreview:()=>{if(result)check();},onRestore:async value=>{aiUI?.cancel();publishing?.cancelLoad();publishing?.discardSnapshot();loadRevision++;cid=null;source.value=value.src;positions=value.pos;$('language').value='';check();},onLoad:async outcome=>{
+workspace=mountWorkspace({getSnapshot:()=>({src:source.value,pos:positions}),onPreview:()=>{if(result)check();},onRestore:async value=>{aiUI?.cancel();publishing?.cancelLoad();publishing?.discardSnapshot();libraryPanel?.cancelLoad();loadRevision++;cid=null;source.value=value.src;positions=value.pos;$('language').value='';void libraryPanel?.opened(value,{record:false});check();},onLoad:async outcome=>{
   const url=new URL(outcome.kind==='cid'?location.href:outcome.href);if(outcome.kind==='cid')url.hash=outcome.cid;
   location.hash=url.hash;
 }});
 
-publishing=mountPublishing({apptronBase:apptronPin.baseUrl,container:workspace.shell.drawer.body,getSnapshot:()=>({src:source.value,pos:positions}),onLoad:async(value,savedCid)=>{
-  aiUI?.cancel();
+publishing=mountPublishing({apptronBase:apptronPin.baseUrl,container:workspace.shell.drawer.body,getSnapshot:()=>({src:source.value,pos:positions}),onDetached:result=>void libraryPanel?.published(result),onLoad:async(value,savedCid)=>{
+  aiUI?.cancel();void libraryPanel?.opened(value,savedCid?{kind:'cid',source:savedCid}:{record:false});
   loadRevision++;workspace.shell.drawer.dialog.close();workspace.opened();source.value=value.src;positions=value.pos;cid=savedCid;if(savedCid){const url=new URL(location.href);url.hash=savedCid;url.search='';history.replaceState(null,'',url);}$('language').value='';check();
 },onSaved:async(savedCid,_fingerprint,href)=>{cid=savedCid;history.replaceState(null,'',href);}});
-if(new URLSearchParams(location.hash.slice(1)).has('hashbin_publish')){
-  await publishing.published(location.hash);
-  if(new URLSearchParams(location.hash.slice(1)).has('hashbin_publish'))history.replaceState(null,'',location.pathname);
-}
 
 const checkButton=document.createElement('button');checkButton.id='check-now';checkButton.textContent='Check';checkButton.onclick=()=>{aiHold=false;check();};workspace.shell.toolbar.prepend(checkButton);
 const snapshot=()=>type.normalize({src:source.value,gripeline:{language:$('language').value,portable:$('portable').checked,pos:positions}});
-aiUI=await mountClientAi({config,type,urlState,getSnapshot:snapshot,getFingerprint:()=>JSON.stringify(snapshot()),container:workspace.shell.drawer.body,toolbar:workspace.shell.toolbar,status:message=>$('status').textContent=message,onApply:doc=>{aiHold=true;clearTimeout(timer);publishing.cancelLoad();publishing.discardSnapshot();loadRevision++;cid=null;invalidate();source.value=doc.src;workspace.saveDraft();$('status').textContent='Change accepted — press Check, then review the bash before running.';}});
+aiUI=await mountClientAi({config,type,urlState,getSnapshot:snapshot,getFingerprint:()=>JSON.stringify(snapshot()),container:workspace.shell.drawer.body,toolbar:workspace.shell.toolbar,status:message=>$('status').textContent=message,onApply:doc=>{aiHold=true;clearTimeout(timer);publishing.cancelLoad();publishing.discardSnapshot();libraryPanel?.cancelLoad();loadRevision++;cid=null;invalidate();source.value=doc.src;workspace.saveDraft();void libraryPanel?.opened(doc,{record:false});$('status').textContent='Change accepted — press Check, then review the bash before running.';}});
 
 const chooser=createSampleChooser({ai:aiUI?.ai,catalog:aiCatalog,urlState:{build:doc=>urlState.build(doc,{run:false})},container:workspace.shell.drawer.body});
 chooser.section.id='ai-starting-point';
 workspace.shell.header.querySelector('.fk-more').addEventListener('click',()=>void chooser.refresh());addEventListener('pagehide',()=>chooser.destroy(),{once:true});
+
+const libraryTitle=doc=>doc?.src?.split('\n').map(line=>line.replace(/^\s*(?:#+|\/\/+)\s?/,'').trim()).find(Boolean)??'';
+try{
+  const library=await openLibrary({config,type,describe:libraryTitle});
+  libraryPanel=createLibraryPanel({library,store:publishing.store,urlState,getSnapshot:snapshot,getFingerprint:()=>JSON.stringify(snapshot()),container:workspace.shell.toolbar,drafts:workspace.drafts,onLoad:async doc=>{
+    aiUI?.cancel();publishing.cancelLoad();publishing.discardSnapshot();loadRevision++;workspace.opened();cid=null;
+    source.value=doc.src;positions=doc.gripeline.pos;$('language').value=doc.gripeline.language;$('portable').checked=doc.gripeline.portable;
+    $('status').textContent='Library revision loaded — press Check.';
+  }});
+}catch(error){report('Library unavailable: '+error.message);}
+if(libraryPanel&&initialOpened){void libraryPanel.opened(initialOpened.state,initialOpened.args);initialOpened=null;}
+if(new URLSearchParams(location.hash.slice(1)).has('hashbin_publish')){
+  await publishing.published(location.hash);
+  if(new URLSearchParams(location.hash.slice(1)).has('hashbin_publish'))history.replaceState(null,'',location.pathname);
+}

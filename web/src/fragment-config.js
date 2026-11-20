@@ -1,4 +1,4 @@
-import {createConfig,createUrlState,bounded} from '../vendor/fragment-kit-v0.4.3/src/index.js';
+import {createConfig,createUrlState,bounded} from '../vendor/fragment-kit-v0.5.0/src/index.js';
 import settings from '../fragment-kit.config.json' with {type:'json'};
 import {shareLink,unwrapDiagram} from './cid.js';
 export const config=createConfig(settings);

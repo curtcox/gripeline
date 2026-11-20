@@ -1,4 +1,4 @@
-import {HashBinStore,HashBinPanel,createConfig,bounded} from '../vendor/fragment-kit-v0.4.3/src/index.js';
+import {HashBinStore,HashBinPanel,createConfig,bounded} from '../vendor/fragment-kit-v0.5.0/src/index.js';
 import {unwrapDiagram,loadCID} from './cid.js';
 export const canonicalOrigin='https://gripeline.hashbin.page/';
 export function normalizeSnapshot(value) {
@@ -19,7 +19,7 @@ export function parseSnapshot(payload) {
 }
 export function createDiagramStore({config, ...options}) {
   const type={type:'gripeline',fileName:'pipeline.json',contentType:'application/json',normalize:normalizeSnapshot};
-  const loadSDK=options.loadSDK??(()=>import('../vendor/fragment-kit-v0.4.3/vendor/hashbin-sdk-v0.4.0.mjs'));
+  const loadSDK=options.loadSDK??(()=>import('../vendor/fragment-kit-v0.5.0/vendor/hashbin-sdk-v0.4.0.mjs'));
   const store=new HashBinStore({config,type,...options,loadSDK:async()=>{
     const sdk=await loadSDK();
     return{...sdk,HashBinClient:class extends sdk.HashBinClient{
@@ -30,7 +30,7 @@ export function createDiagramStore({config, ...options}) {
   store.load=async input=>unwrapDiagram(new TextDecoder('utf-8',{fatal:true}).decode(await loadCID(store.cid(input))));
   return store;
 }
-export function mountPublishing({container,getSnapshot,onLoad,onSaved,apptronBase}) {
+export function mountPublishing({container,getSnapshot,onLoad,onSaved,onDetached,apptronBase}) {
   const config=createConfig({slug:'gripeline',name:'gripeline',storagePrefix:'gripeline',canonicalOrigin,recoveryOrigin:'https://curtcox.github.io/gripeline/editor/',repo:'curtcox/gripeline',docs:'https://curtcox.github.io/gripeline/spec.html',gallery:canonicalOrigin,documentType:'gripeline',maxBytes:1048576});
   const store=createDiagramStore({config});
   let mode='diagram',pending=null;
@@ -39,14 +39,14 @@ export function mountPublishing({container,getSnapshot,onLoad,onSaved,apptronBas
     mode=value.kind==='apptron'?'apptron':'diagram';panel.snapshot=value;
     if(mode==='apptron'){if(value.diagram)await onLoad(normalizeSnapshot(value.diagram),null);}
     else await onLoad(value,savedCid);
-  },onSaved:async(cid,fingerprint,href)=>{if(mode!=='apptron')await onSaved(cid,fingerprint,href);},urlState:{link:(base,cid)=>{if(mode==='apptron')return apptronURL(cid);const url=new URL(base);url.hash=cid;url.search='';return url.href;}}});
+  },onSaved:async(cid,fingerprint,href)=>{if(mode!=='apptron')await onSaved(cid,fingerprint,href);},onDetached:result=>onDetached?.(result),urlState:{link:(base,cid)=>{if(mode==='apptron')return apptronURL(cid);const url=new URL(base);url.hash=cid;url.search='';return url.href;}}});
   const openSave=panel.openSave.bind(panel);
   panel.openSave=async()=>{panel.confirm.hidden=false;await openSave();if(!panel.confirm.disabled)panel.message.append(' Review opens on HashBin in this tab, then returns to your diagram.');};
   const published=panel.published.bind(panel);
   panel.published=async hash=>{
     const result=await published(hash);
     if(result?.cid&&!result.error){
-      panel.status.textContent='Saved to HashBin.';
+      panel.status.textContent=result.kind==='library'?'Library exported to HashBin.':result.kind==='revision'?'Library revision saved to HashBin.':'Saved to HashBin.';
       if(panel.snapshot?.kind==='apptron'){
         const link=document.createElement('a');link.href=apptronURL(result.cid);link.textContent='Open saved Apptron snapshot';
         panel.message.replaceChildren(link);panel.confirm.hidden=true;panel.ui.open();

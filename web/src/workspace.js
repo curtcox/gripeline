@@ -1,4 +1,4 @@
-import {createConfig,createShell,mountMobileTabs,createShareDialog,createQrDialog,OfflineClient,LocalDrafts,createStorage} from '../vendor/fragment-kit-v0.4.3/src/index.js';
+import {createConfig,createShell,mountMobileTabs,createShareDialog,createQrDialog,OfflineClient,LocalDrafts,createStorage} from '../vendor/fragment-kit-v0.5.0/src/index.js';
 import {shareLink,decode64,unwrapDiagram,parseCID} from './cid.js';
 export function mountWorkspace({getSnapshot,onLoad,onPreview,onRestore}) {
   const current=new URL(location.href);current.hash='';current.search='';current.pathname=current.pathname.replace(/index\.html$/,'');
@@ -27,7 +27,7 @@ export function mountWorkspace({getSnapshot,onLoad,onPreview,onRestore}) {
   const repair=document.createElement('button');repair.textContent='Repair offline copy';repair.onclick=()=>offline.repair().catch(error=>{shell.offlineStatus.textContent=error.message;});shell.drawer.body.append(repair);
   update.onclick=()=>{navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload(),{once:true});offline.activateUpdate();};
   offline.init().catch(error=>{shell.offlineStatus.textContent=error.message;});
-  return{shell,tabs,opened:()=>drafts.opened(),saveDraft:()=>{
+  return{shell,tabs,drafts,opened:()=>drafts.opened(),saveDraft:()=>{
     if(new TextEncoder().encode(getSnapshot().src).length>config.maxBytes){shell.draftStatus.textContent='Draft exceeds the size limit — download to keep your work';return;}
     if(drafts.attempt(getSnapshot(),true))shell.draftStatus.textContent='Draft saved locally — unverified';
   }};
