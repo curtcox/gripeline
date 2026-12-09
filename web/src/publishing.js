@@ -1,4 +1,4 @@
-import {HashBinStore,HashBinPanel,createConfig,bounded} from '../vendor/fragment-kit-v0.7.0/src/index.js';
+import {HashBinStore,HashBinPanel,createConfig,bounded} from '../vendor/fragment-kit-v0.8.1/src/index.js';
 import {unwrapDiagram,loadCID} from './cid.js';
 export const canonicalOrigin='https://gripeline.hashbin.page/';
 export function normalizeSnapshot(value) {
@@ -19,7 +19,7 @@ export function parseSnapshot(payload) {
 }
 export function createDiagramStore({config, ...options}) {
   const type={type:'gripeline',fileName:'pipeline.json',contentType:'application/json',normalize:normalizeSnapshot};
-  const loadSDK=options.loadSDK??(()=>import('../vendor/fragment-kit-v0.7.0/vendor/hashbin-sdk-v0.6.0.mjs'));
+  const loadSDK=options.loadSDK??(()=>import('../vendor/fragment-kit-v0.8.1/vendor/hashbin-sdk-v0.7.0.mjs'));
   const store=new HashBinStore({config,type,...options,loadSDK:async()=>{
     const sdk=await loadSDK();
     return{...sdk,HashBinClient:class extends sdk.HashBinClient{
