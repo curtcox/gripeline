@@ -196,3 +196,32 @@ to `make check`. Input `-` reads stdin; CID references use native `t256 load`.
 or `gripeline.ps1`, with Python and Git Bash installed. `install.sh` and
 `install.ps1` install a reviewed local checkout; `GRIPELINE_BASH` overrides
 Bash discovery.
+
+## Ecosystem principles
+
+This repository is part of the 256t ecosystem and follows
+[PRINCIPLES.md](https://github.com/curtcox/Tools-for-pages-with-state-in-URL-fragments/blob/main/PRINCIPLES.md).
+Where these instructions and the principles disagree, the principles win unless a deviation below
+says otherwise. Do not add an undeclared deviation: if a task needs one, ask the owner, and record
+it here once approved (PRINCIPLES.md §13).
+
+### Deviations
+
+From the first audit against the default branch on 2026-12-09. Each entry is backed by evidence in
+this repository; rules not yet checked are listed separately. Remove an entry when it is fixed.
+
+- **§12.1.1, §5.2** The editor keeps its own URL and CID code (`web/src/cid.js`: base64url, CID
+  verification, a 256t.us fetch, and a private `#h1=` share format) instead of using Fragment Kit.
+  `loadHash` (`web/src/app.js`) understands only `#h1=` and bare CIDs, so a kit `#v1.` link from
+  another app fails as "Invalid CID". Plan: read and write through the kit's `createUrlState`, keeping
+  `#h1=` as a legacy reader, and use the kit's CID verification and `HashBinStore`.
+- **§3.2.1** Hosts are hard-coded where a fork cannot configure them:
+  - `web/src/apptron-runtime.js` accepts only the two first-party Apptron origins;
+  - the CLI review links in `gripeline.py` are fixed to `https://modl.hashbin.page/`;
+  - `web/src/cid.js` fetches `https://256t.us/` directly.
+
+  Plan: take these from config, an environment variable or a flag.
+- **§5.1** Share builds its link with `shareLink`, which clears the query, so the `lang` and `portable`
+  settings are dropped. Plan: share via `urlState.build(snapshot())`.
+
+Not yet audited: §5.3, §6.2, §6.3, §7.1, §10.1 (an Apptron availability fetch runs on every page load), §11.
