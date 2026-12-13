@@ -32,8 +32,8 @@ log -> g -> w
   twin cases) that validate a transpiler (`python3 tests/run.py`). See
   [tests/README.md](tests/README.md).
 - **[docs/](docs/README.md)** — completed implementation and design records.
-- **[todo/](todo/README.md)** — outstanding work and deferred proposals, with
-  status and completion checks.
+- **[TASKS.md](TASKS.md)** — outstanding work, in Tasklines; plans for it are in
+  [todo/](todo/README.md).
 
 Status: working transpiler for both `dot` and `modl`.
 [`gripeline.py`](gripeline.py) (Python 3, standard library only) parses real

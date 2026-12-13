@@ -94,14 +94,14 @@ python3 site/build.py                          # build the Pages site into site/
 | [`tests/modl_parse.cjs`](tests/modl_parse.cjs) | runs modl's real parser from `$MODL_REPO` for parity checks |
 | [`site/build.py`](site/build.py) | builds the GitHub Pages site (spec with rendered SVGs + per-test pages) |
 | [`docs/`](docs/README.md) | completed work and design records: original transpiler brief, modl front end/review, editor and portable execution |
-| [`todo/`](todo/README.md) | unfinished work and deferred proposals, each with its status and completion check |
+| [`todo/`](todo/README.md) | plans for unfinished work and deferred proposals; their status is in [TASKS.md](TASKS.md) |
 
 ## Plans and completion records
 
-- Start with [todo/README.md](todo/README.md) when looking for outstanding work.
+- Start with [TASKS.md](TASKS.md) when looking for outstanding work (see Work tracking).
   Deferred proposals are not automatically authorized implementation tasks.
-- Put new plans for unfinished work in `todo/`, with status, dependencies and
-  concrete completion checks. Keep the index current.
+- Put new plans for unfinished work in `todo/`, with dependencies and concrete
+  completion checks, and add a task for each to TASKS.md.
 - Put completed outcomes, decisions, compatibility costs and verification
   evidence in `docs/`. Move a finished plan there and update both indexes and
   incoming links. For partial completion, split the completed record from the
@@ -158,9 +158,9 @@ to find them. In pipeline order:
 
 - **Fix a bug:** reproduce it with a small `.dot` or `.modl` file and
   `./gripeline build`. Add a fixture that fails, fix the bug in `Engine` or the
-  front end, then run `make check`. If the fix addresses a `todo/` item, move
-  the completed portion and its verification evidence to `docs/` and update
-  the indexes. The completed modl review is historical, not the backlog.
+  front end, then run `make check`. If the fix addresses a task, move
+  the completed portion and its verification evidence to `docs/`, update
+  the indexes, and tick the task. The completed modl review is historical, not the backlog.
 - **Add a fixture:** copy the closest existing `.case`. No registration needed.
   Prefer twin dot+modl cases. Use `expect: bash` when the output is
   deterministic, and `contains` for implementation-defined formatting.
@@ -197,6 +197,35 @@ or `gripeline.ps1`, with Python and Git Bash installed. `install.sh` and
 `install.ps1` install a reviewed local checkout; `GRIPELINE_BASH` overrides
 Bash discovery.
 
+## Work tracking
+
+Work is tracked in [TASKS.md](TASKS.md), a
+[Tasklines](https://github.com/curtcox/todo/blob/v0.1.0/docs/formats/tasklines.md) list:
+the only record of what is done, in progress and left.
+Plans in `todo/` hold the design; their tasks link to them.
+Run the command line as `npx --yes github:curtcox/todo#v0.1.0` (below as `tl`).
+Use it instead of editing the list by hand when it can make the change: its edits are read back and refused if anything else would change.
+
+1. At the start, `tl next --who claude` lists what you can do (a hook prints it).
+   `tl show REF` explains a task.
+2. Before working on a listed task, claim it: `tl start REF --who claude`. Commit
+   the claim on its own.
+3. Add a note for the next session only when there is something it needs:
+   `tl note REF "…"`, one line.
+4. Finish with evidence, in the commit with the work: `tl done REF --note "…"`.
+   Or give it back with a reason: `tl release REF --who claude --note "…"`. Name
+   the task's `^id` in the commit message.
+5. New work found along the way: `tl add "Title" [fields]`, with `after:` or
+   `needs:` if it waits on something. Don't start it unless asked.
+
+- Never tick a task assigned to someone else, or tagged `#external`; add a note
+  instead. Tasks needing secrets, dashboards, payment or legal decisions are
+  `who:curt`: prepare what can be prepared in code, then say what is left.
+- Never use `--force` to get past a refusal without saying why in a note.
+- Steps within one session stay in the session's own todo list, not here.
+- Never put secrets in the list. Name what is needed: `needs:"npm token"`.
+- CI runs `tl check --strict`, so the list must stay free of warnings.
+
 ## Ecosystem principles
 
 This repository is part of the 256t ecosystem and follows
@@ -214,14 +243,14 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
   verification, a 256t.us fetch, and a private `#h1=` share format) instead of using Fragment Kit.
   `loadHash` (`web/src/app.js`) understands only `#h1=` and bare CIDs, so a kit `#v1.` link from
   another app fails as "Invalid CID". Plan: read and write through the kit's `createUrlState`, keeping
-  `#h1=` as a legacy reader, and use the kit's CID verification and `HashBinStore`.
+  `#h1=` as a legacy reader, and use the kit's CID verification and `HashBinStore`. Task: `^fragment-kit`.
 - **§3.2.1** Hosts are hard-coded where a fork cannot configure them:
   - `web/src/apptron-runtime.js` accepts only the two first-party Apptron origins;
   - the CLI review links in `gripeline.py` are fixed to `https://modl.hashbin.page/`;
   - `web/src/cid.js` fetches `https://256t.us/` directly.
 
-  Plan: take these from config, an environment variable or a flag.
+  Plan: take these from config, an environment variable or a flag. Task: `^configurable-hosts`.
 - **§5.1** Share builds its link with `shareLink`, which clears the query, so the `lang` and `portable`
-  settings are dropped. Plan: share via `urlState.build(snapshot())`.
+  settings are dropped. Plan: share via `urlState.build(snapshot())`. Task: `^share-settings`.
 
 Not yet audited: §5.3, §6.2, §6.3, §7.1, §10.1 (an Apptron availability fetch runs on every page load), §11.

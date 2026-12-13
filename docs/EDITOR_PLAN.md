@@ -16,7 +16,7 @@ spec, conformance results and a recovery mirror.
 | 5 | requires/env declarations, missing-tool guards, --portable advice, command inventories and environment badges. All three native platforms and the real VM pass the portable gallery, saved-envelope execution and tamper rejection. |
 
 Reviewed against the checkout on 2026-11-10. This is a completion record;
-remaining work is indexed in [todo/README.md](../todo/README.md). The phase and
+remaining work is tracked in [TASKS.md](../TASKS.md). The phase and
 verification counts in this record describe the 2026-11-07 acceptance run, not a fresh
 remote deployment check. The subsequent compact-interface update uses
 Fragment Kit 0.3.5, compact controls, full workspace views and a scrollable

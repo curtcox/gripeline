@@ -1,9 +1,9 @@
 # Open questions for the remaining todo work
 
-Status: **awaiting product decisions** (2026-11-10).
+Tracked as `^modl-preview` in [TASKS.md](../TASKS.md): awaiting product decisions (2026-11-10).
 Related proposal: [Bash preview in the separate modl editor](MODL_EDITOR.md).
 
-No implementation-ready items remain in the current todo index. The remaining
+The remaining
 proposal leaves the preview experience undecided. The gripeline editor already
 shows Bash and diagnostics using the real Python compiler; see the
 [completed editor record](../docs/EDITOR_PLAN.md). The

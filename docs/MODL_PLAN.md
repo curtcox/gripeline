@@ -3,7 +3,7 @@
 **Status:** implemented (Phases 0–3). **Date:** 2026-11-07.
 
 Reviewed 2026-11-10. This is the completed implementation/design record, not
-an active plan. [Outstanding work](../todo/README.md) is tracked separately.
+an active plan. [Outstanding work](../TASKS.md) is tracked separately.
 The [modl review](MODL_REVIEW_PLAN.md) records the later completed fixes and
 native syntax extensions.
 
@@ -367,4 +367,4 @@ byte-identical throughout. That's the regression guard for the refactor.
 - `#gl` is case-sensitive, matching the rest of modl.
 
 No implementation question from this section remains open. Deferred work and
-verification prerequisites live only in [`../todo/`](../todo/README.md).
+verification prerequisites live only in [`../TASKS.md`](../TASKS.md).

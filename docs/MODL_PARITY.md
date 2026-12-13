@@ -1,8 +1,8 @@
 # Restore local modl parity verification
 
 Status: **complete** (2026-11-10). Related completed work:
-[modl review B1–B5](MODL_REVIEW_PLAN.md). Remaining proposals are indexed in
-[todo/README.md](../todo/README.md).
+[modl review B1–B5](MODL_REVIEW_PLAN.md). Remaining proposals are tracked in
+[TASKS.md](../TASKS.md).
 
 The sibling `../modl` checkout was clean at
 `bde3a23` but lacked `js/parse.js`, `js/gallery-catalog.js` and

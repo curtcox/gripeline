@@ -1,7 +1,7 @@
 # Completed work and design records
 
 `docs/` holds completed implementation records and historical design briefs.
-Outstanding work belongs in [`../todo/`](../todo/README.md). The language
+Outstanding work is tracked in [`../TASKS.md`](../TASKS.md). The language
 authority remains [`../SPEC.md`](../SPEC.md); contributor instructions remain
 in [`../AGENTS.md`](../AGENTS.md).
 

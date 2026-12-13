@@ -2,8 +2,8 @@
 
 Status: **complete** (2026-11-10). Resolves the optional CLI modes todo split
 from the [original brief](IMPLEMENTATION_PROMPT.md) and
-[review A8](MODL_REVIEW_PLAN.md). Remaining work is indexed in
-[todo/README.md](../todo/README.md).
+[review A8](MODL_REVIEW_PLAN.md). Remaining work is tracked in
+[TASKS.md](../TASKS.md).
 
 The CLI previously accepted `--strict` and `--infer-style`, stored their flags,
 and never used them. The selected disposition is to reject both modes rather
