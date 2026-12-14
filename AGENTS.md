@@ -178,7 +178,10 @@ to find them. In pipeline order:
 - Commit subjects use the imperative mood and summarize the change (for
   example "Match modl's parser exactly, fix engine scoping bugs"). The body
   explains what changed and why.
-- `main` deploys the Pages site on every push. Don't push unless asked.
+- `main` deploys the Pages site on every push. Work directly on `main` and push
+  without asking, once the tests pass. There is one real user (the owner), and
+  easy iteration matters more than keeping the site up, so fix a broken deploy
+  forward. Use a branch or pull request only when the owner asks for one.
 - `site/_site/` is build output and is gitignored. Never commit it.
 
 ## Editor and additional CLI options
