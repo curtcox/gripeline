@@ -11,6 +11,9 @@ The optional CLI modes were resolved by [rejecting the unsupported flags](docs/C
 [Local modl parity verification](docs/MODL_PARITY.md) passed against a separate compatible
 checkout; the older sibling still needs an explicit `MODL_REPO` override.
 
+The 2026-12-20 structure review added implementation work under "Architecture" and "Structural
+tooling" ([todo/ARCHITECTURE.md](todo/ARCHITECTURE.md)).
+
 Deferred proposals are not authorized implementation work until their decisions are taken.
 
 - @curt Owner can:decide,review,release,secrets,ops,legal
@@ -41,3 +44,33 @@ its deviation from AGENTS.md in the same commit.
   §3.2.1. `web/src/apptron-runtime.js`, `gripeline.py`, `web/src/cid.js`.
 - [ ] Share via `urlState.build(snapshot())`, so `lang` and `portable` survive ^share-settings
   §5.1. `shareLink` clears the query.
+
+## Architecture
+
+Plan: [todo/ARCHITECTURE.md](todo/ARCHITECTURE.md), from the 2026-12-20 structure review.
+
+- [ ] Make vocabulary single-source and static checks front-end-neutral ^arch
+  - [ ] Validate gl_* attribute values on the Model for both front ends, so dot reports E10 like modl ^gl-validate
+    Repro: digraph { a [gl_role=bogus]; b; a -> b } exits 0 and drops a; modl gives E10. Land ^twin-diagnostics first so it fails, then fix
+  - [ ] Drive both front ends from one GL_ATTRS table; no gl_* literals outside it ^gl-attr-table after:gl-validate
+  - [ ] Derive LOOP_ROLES, control edge kinds, non-process roles and default fds from the base tables; replace inline copies ^derived-sets
+  - [ ] Run static checks from a registry tied to the SPEC §9 table, with one problem() helper ^check-registry after:derived-sets
+  - [ ] Stop the Engine branching on model.lang and modl_text; front ends write normalized fields ^engine-lang-neutral after:gl-attr-table
+  - [ ] Define the execution environments once and give the editor the same list ^env-single-source
+  - [ ] Add structural hard rules to AGENTS.md, each naming the check that enforces it ^agents-structure-rules after:gl-attr-table,derived-sets,check-registry,engine-lang-neutral,env-single-source
+  Plan and completion checks: todo/ARCHITECTURE.md, part A
+
+## Structural tooling
+
+Tools for the build and release process (`make check`, `.github/workflows/pages.yml`) that would
+have flagged the findings in [todo/ARCHITECTURE.md](todo/ARCHITECTURE.md).
+
+- [ ] Add tools to the build and release process that flag structural problems ^arch-tools
+  - [ ] Add a stdlib differential test: every gl_* key, valid and invalid values, dot and modl give the same result ^twin-diagnostics
+    Must fail on commit 8a945a4 (gl_role/gl_edge cases) before ^gl-validate lands
+  - [ ] Survey candidate analysis tools against the current tree and record what each flags ^tools-survey
+    Hard rule 1 (stdlib only) binds the transpiler; say per tool whether CI-only use is compatible
+  - [ ] Choose which tools to adopt, whether CI may install non-stdlib tools, and whether each blocks the deploy ^tools-decide needs:decide who:curt after:tools-survey
+  - [ ] Add stdlib ast-based unit tests that enforce the AGENTS.md structural rules ^stdlib-structure-checks after:gl-attr-table,derived-sets,engine-lang-neutral
+  - [ ] Add the chosen tools to make check and the pages.yml test job so a failure stops the deploy ^tools-adopt after:tools-decide,stdlib-structure-checks
+  Plan and completion checks: todo/ARCHITECTURE.md, part B
