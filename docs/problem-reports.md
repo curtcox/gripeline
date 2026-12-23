@@ -27,5 +27,5 @@ tick it.
 
 Set `feedback.problemReports` in `web/fragment-kit.config.json` to your own SubEtha topic, its public
 key and your site's address, then build the site. The
-[Fragment Kit guide](https://github.com/curtcox/Tools-for-pages-with-state-in-URL-fragments/blob/v0.12.0/docs/bug-reports.md)
+[Fragment Kit guide](https://github.com/curtcox/Tools-for-pages-with-state-in-URL-fragments/blob/v0.12.1/docs/bug-reports.md)
 lists the settings. Without it there is no **Report a problem** button.

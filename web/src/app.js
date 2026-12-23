@@ -1,5 +1,5 @@
-import {createSampleChooser} from '../vendor/fragment-kit-v0.12.0/src/ai/index.js';
-import {openLibrary,createLibraryPanel,showFailure,recordStep} from '../vendor/fragment-kit-v0.12.0/src/index.js';
+import {createSampleChooser} from '../vendor/fragment-kit-v0.12.1/src/ai/index.js';
+import {openLibrary,createLibraryPanel,showFailure,recordStep} from '../vendor/fragment-kit-v0.12.1/src/index.js';
 import {mountClientAi,aiCallback} from './ai-client.js';
 import {config,type,urlState} from './fragment-config.js';
 if(aiCallback()) await new Promise(()=>{});

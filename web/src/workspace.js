@@ -1,4 +1,4 @@
-import {createConfig,createShell,mountMobileTabs,createShareDialog,createQrDialog,OfflineClient,LocalDrafts,createStorage,showFailure} from '../vendor/fragment-kit-v0.12.0/src/index.js';
+import {createConfig,createShell,mountMobileTabs,createShareDialog,createQrDialog,OfflineClient,LocalDrafts,createStorage,showFailure} from '../vendor/fragment-kit-v0.12.1/src/index.js';
 import {shareLink,decode64,unwrapDiagram,parseCID} from './cid.js';
 export function mountWorkspace({feedback,getSnapshot,onLoad,onPreview,onRestore}) {
   const current=new URL(location.href);current.hash='';current.search='';current.pathname=current.pathname.replace(/index\.html$/,'');
