@@ -60,3 +60,7 @@ and verifies the exact embedded compiler and a non-inline CID store produce the
 expected output without enabling VM networking.
 
 Interface update: adopts released Fragment Kit 0.3.5 for compact controls, readable buttons and a scrollable More menu with a fixed Close control. Deployment evidence is recorded in the shared Fragment Kit rollout status. The local compiler and execution isolation are unchanged.
+
+`testing-contract.config.mjs` runs the Fragment Kit's contract tests for problem reports, errors and layout against
+the built site; its first lines have the command. The two that press Save are left out, since only the
+canonical origin may publish.

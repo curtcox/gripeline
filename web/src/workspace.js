@@ -1,10 +1,12 @@
-import {createConfig,createShell,mountMobileTabs,createShareDialog,createQrDialog,OfflineClient,LocalDrafts,createStorage} from '../vendor/fragment-kit-v0.8.1/src/index.js';
+import {createConfig,createShell,mountMobileTabs,createShareDialog,createQrDialog,OfflineClient,LocalDrafts,createStorage,showFailure} from '../vendor/fragment-kit-v0.12.0/src/index.js';
 import {shareLink,decode64,unwrapDiagram,parseCID} from './cid.js';
-export function mountWorkspace({getSnapshot,onLoad,onPreview,onRestore}) {
+export function mountWorkspace({feedback,getSnapshot,onLoad,onPreview,onRestore}) {
   const current=new URL(location.href);current.hash='';current.search='';current.pathname=current.pathname.replace(/index\.html$/,'');
-  const config=createConfig({slug:'gripeline',name:'gripeline',storagePrefix:'gripeline',canonicalOrigin:'https://gripeline.hashbin.page/',recoveryOrigin:current.href,repo:'curtcox/gripeline',docs:'https://curtcox.github.io/gripeline/spec.html',gallery:current.href,documentType:'modl',maxBytes:1048576});
+  const config=createConfig({slug:'gripeline',name:'gripeline',storagePrefix:'gripeline',canonicalOrigin:'https://gripeline.hashbin.page/',recoveryOrigin:current.href,repo:'curtcox/gripeline',docs:'https://curtcox.github.io/gripeline/spec.html',gallery:current.href,documentType:'modl',maxBytes:1048576,feedback});
   const original=document.querySelector('body>header'),shell=createShell({config});
-  shell.header.append(document.getElementById('status'));shell.toolbar.append(document.getElementById('share'));original.remove();
+  // The kit's bar stays one slim line and repeats the status; the editor's own actions have the row below it.
+  const actionBar=document.createElement('div');actionBar.className='fk-compact action-bar';shell.toolbar.hidden=false;actionBar.append(shell.toolbar);shell.header.after(actionBar);
+  shell.status.prepend(document.getElementById('status'));shell.toolbar.append(document.getElementById('share'));original.remove();
   shell.offlineStatus.textContent='Preparing offline copy…';shell.draftStatus.textContent='Links never run automatically';
   const drafts=new LocalDrafts({storage:createStorage({prefix:config.storagePrefix}),key:'draft',parse:text=>unwrapDiagram(text)});
   drafts.mount(shell.drawer.body,async value=>{drafts.opened();await onRestore(value);shell.draftStatus.textContent='Saved draft is unverified — review the visible bash before running';shell.drawer.dialog.close();});
@@ -23,10 +25,11 @@ export function mountWorkspace({getSnapshot,onLoad,onPreview,onRestore}) {
   const panels=[...document.querySelectorAll('.panels>section')].map((panel,index)=>({label:['Source','Diagram','Bash','Diagnostics'][index],panel}));
   const tabs=mountMobileTabs({desktop:true,container:shell.toolbar,panels,onChange:index=>{if(index===1)onPreview();}});
   const update=document.createElement('button');update.textContent='Update offline copy';update.hidden=true;shell.drawer.body.append(update);
+  const offlineFailed=error=>showFailure(shell.offlineStatus,error,{doing:'Setting up the offline copy'});
   const offline=new OfflineClient({onStatus:status=>{shell.offlineStatus.textContent=status.ready?'Editor available offline':'Offline copy incomplete';},onUpdate:()=>{update.hidden=false;}});
-  const repair=document.createElement('button');repair.textContent='Repair offline copy';repair.onclick=()=>offline.repair().catch(error=>{shell.offlineStatus.textContent=error.message;});shell.drawer.body.append(repair);
+  const repair=document.createElement('button');repair.textContent='Repair offline copy';repair.onclick=()=>offline.repair().catch(offlineFailed);shell.drawer.body.append(repair);
   update.onclick=()=>{navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload(),{once:true});offline.activateUpdate();};
-  offline.init().catch(error=>{shell.offlineStatus.textContent=error.message;});
+  offline.init().catch(offlineFailed);
   return{shell,tabs,drafts,opened:()=>drafts.opened(),saveDraft:()=>{
     if(new TextEncoder().encode(getSnapshot().src).length>config.maxBytes){shell.draftStatus.textContent='Draft exceeds the size limit — download to keep your work';return;}
     if(drafts.attempt(getSnapshot(),true))shell.draftStatus.textContent='Draft saved locally — unverified';

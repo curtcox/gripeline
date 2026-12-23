@@ -688,8 +688,13 @@ def main(argv: list[str]) -> int:
             if src:
                 gallery.append(dict(name=case.name + ' (' + lang + ')', src=src, lang=lang))
     (editor_dir / 'gallery.json').write_text(json.dumps(gallery), encoding='utf-8')
+    # The offline copy holds only the Fragment Kit release the service worker uses, without its
+    # tests: older releases stay deployed, and would add 26 MB each to every offline install.
+    kit = re.search(r'fragment-kit-v[\d.]+\d', (ROOT / 'web' / 'service-worker.js').read_text(encoding='utf-8')).group()
+    unused = re.compile(r'vendor/(?!' + re.escape(kit) + r'/)fragment-kit-v|vendor/' + re.escape(kit) + '/(docs|testing|tools)/')
     hashes = {path.relative_to(editor_dir).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
-              for path in sorted(editor_dir.rglob('*')) if path.is_file()}
+              for path in sorted(editor_dir.rglob('*'))
+              if path.is_file() and not unused.match(path.relative_to(editor_dir).as_posix())}
     fingerprint = hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()[:16]
     offline = dict(prefix='gripeline-offline', version='gripeline-offline-' + fingerprint,
                    assets=list(hashes), hashes=hashes)

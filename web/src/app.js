@@ -1,5 +1,5 @@
-import {createSampleChooser} from '../vendor/fragment-kit-v0.8.1/src/ai/index.js';
-import {openLibrary,createLibraryPanel} from '../vendor/fragment-kit-v0.8.1/src/index.js';
+import {createSampleChooser} from '../vendor/fragment-kit-v0.12.0/src/ai/index.js';
+import {openLibrary,createLibraryPanel,showFailure,recordStep} from '../vendor/fragment-kit-v0.12.0/src/index.js';
 import {mountClientAi,aiCallback} from './ai-client.js';
 import {config,type,urlState} from './fragment-config.js';
 if(aiCallback()) await new Promise(()=>{});
@@ -21,16 +21,17 @@ let targets={},compilerSource=null,apptronState={ready:false,reason:'Checking Ap
 let workspace,publishing,libraryPanel=null,initialOpened=null,revision=0,loadRevision=0,timer,result=null,positions=Object.create(null),cid=null;
 const worker=new Worker(new URL('./transpile.js',import.meta.url),{type:'module'});
 const report=text=>{$('diagnostics').textContent=text;};
+const failed=(error,doing)=>showFailure($('diagnostics'),error,{doing});
 function invalidate() {result=null;revision++;$('run-dialog').close();$('bash').textContent='';for(const id of ['local','apptron','download-bash'])$(id).disabled=true;}
 function check(){if(aiHold)return;invalidate();$('status').textContent='Checking…';worker.postMessage({id:revision,src:source.value,lang:$('language').value,portable:$('portable').checked});}
 function edited(){publishing?.discardSnapshot();publishing?.cancelLoad();libraryPanel?.cancelLoad();libraryPanel?.changed();loadRevision++;cid=null;workspace?.saveDraft();invalidate();$('status').textContent='Waiting for edit…';clearTimeout(timer);if(!aiHold)timer=setTimeout(check,250);}
 source.addEventListener('input',edited);$('language').onchange=edited;$('portable').onchange=edited;
-worker.onerror=event=>{invalidate();$('status').textContent='Runtime unavailable';report(event.message);};
+worker.onerror=event=>{invalidate();$('status').textContent='Runtime unavailable';failed(Error(event.message||'The Python runtime could not start.'),'Starting Python');};
 worker.onmessage=async({data})=>{
   if(data.type==='compiler'){compilerSource=data.source;return;}
   if(data.id!==revision)return;
-  if(data.error){$('status').textContent='Runtime unavailable';report(data.error);return;}
-  result=data.result;$('bash').textContent=result.bash;
+  if(data.error){$('status').textContent='Runtime unavailable';failed(Error(data.error),'Checking');return;}
+  result=data.result;recordStep('checked a diagram',{language:result.lang,problems:result.problems.length,warnings:result.warnings.length});$('bash').textContent=result.bash;
   $('status').textContent=result.problems.length?'Needs attention':`Checked · ${result.lang}`;
   report([...result.problems.map(p=>`${p.code}${p.line?' · line '+p.line:''}: ${p.message}`),...result.warnings].join('\n')||'Static checks passed. Review the bash before running.');
   refreshTargets();
@@ -38,7 +39,11 @@ worker.onmessage=async({data})=>{
     $('diagram-note').textContent=result.lang==='dot'?'Graphviz layout':'Drag nodes to arrange';
     const diagram=result.lang==='dot'?await renderDot(source.value,result.marks):renderModl(source.value,positions,result.marks,()=>workspace?.saveDraft());
     if(data.id===revision)$('diagram').replaceChildren(diagram);
-  }catch(error){if(data.id===revision)$('diagram').textContent='Preview: '+error.message;}
+  }catch(error){
+    if(data.id!==revision)return;
+    // Source with problems of its own may not draw; checked source that doesn't draw is a defect.
+    if(result?.problems.length)$('diagram').textContent='Preview: '+error.message;else showFailure($('diagram'),error,{doing:'Drawing the diagram'});
+  }
 };
 function refreshTargets(){if(!result)return;
   targets=classifyEnvironments(result,inventory,{apptronReady:apptronState.ready,apptronReason:apptronState.reason});
@@ -67,9 +72,9 @@ $('apptron').onclick=async()=>{
   if(!result?.bash||!compilerSource||!apptronState.ready||targets.apptron.status!=='runs')return;
   const reviewed={src:source.value,lang:result.lang,cids:[...result.cids],compiler:compilerSource,pos:structuredClone(positions)};
   const popup=window.open('about:blank','_blank');if(!popup){report('Allow a new tab to open Apptron.');return;}popup.opener=null;
-  let snapshot;
+  let snapshot;recordStep('opened Apptron',{language:reviewed.lang});
   try{snapshot=await apptronSnapshot(reviewed.src,reviewed.lang,reviewed.compiler,reviewed.cids);popup.location=await apptronLink(snapshot,apptronPin.baseUrl);}
-  catch(error){popup.close();report(error.message);if(snapshot){publishing.offerSnapshot(snapshot,reviewed);download(snapshot,'pipeline.txtar');report(error.message+' A snapshot was downloaded. On the canonical editor, More → Save Apptron snapshot offers a reviewed HashBin save and an Apptron CID link.');}}
+  catch(error){popup.close();failed(error,'Opening Apptron');if(snapshot){publishing.offerSnapshot(snapshot,reviewed);download(snapshot,'pipeline.txtar');report(error.message+' A snapshot was downloaded. On the canonical editor, More → Save Apptron snapshot offers a reviewed HashBin save and an Apptron CID link.');}}
 };
 async function loadHash(){
   aiUI?.cancel();aiHold=new URL(location.href).searchParams.get('run')==='0';
@@ -82,26 +87,26 @@ async function loadHash(){
   const state=fragment.startsWith('h1=')?unwrapDiagram(new TextDecoder('utf-8',{fatal:true}).decode(decode64(fragment.slice(3).split('&')[0]))):unwrapDiagram(new TextDecoder('utf-8',{fatal:true}).decode(await loadCID(fragment)));
   if(loading!==loadRevision)return;
   if(new TextEncoder().encode(state.src).length>1048576)throw Error("Diagram exceeds the 1 MiB limit");
-  workspace?.opened();
+  workspace?.opened();recordStep('opened a diagram',{from:fragment.startsWith('h1=')?'link':'cid'});
   source.value=state.src;positions=state.pos;cid=fragment.startsWith('h1=')?null:fragment;
   const openedArgs=fragment.startsWith('h1=')?{kind:'link'}:{kind:'cid',source:fragment};
   if(libraryPanel)void libraryPanel.opened(state,openedArgs);else initialOpened={state,args:openedArgs};
 }
-window.addEventListener('hashchange',()=>{invalidate();loadHash().then(check).catch(error=>report(error.message));});
-try{await loadHash();check();}catch(error){invalidate();$('status').textContent='Link could not be loaded';report(error.message);}
+window.addEventListener('hashchange',()=>{invalidate();loadHash().then(check).catch(error=>failed(error,'Opening the link'));});
+try{await loadHash();check();}catch(error){invalidate();$('status').textContent='Link could not be loaded';failed(error,'Opening the link');}
 try{
   const response=await fetch('gallery.json');if(!response.ok)throw Error('Gallery unavailable');const gallery=await response.json();
   aiCatalog=gallery.map((item,index)=>({id:String(index),title:item.name,document:{src:item.src,gripeline:{language:item.lang,portable:true,pos:{}}}}));
   for(const [index,item] of gallery.entries()) {const option=document.createElement('option');option.value=index;option.textContent=item.name;$('gallery').append(option);}
-  $('gallery').onchange=()=>{aiUI?.cancel();const item=gallery[$('gallery').value];if(!item)return;source.value=item.src;$('language').value=item.lang;positions=Object.create(null);void libraryPanel?.opened({src:item.src},{record:false});edited();};
+  $('gallery').onchange=()=>{aiUI?.cancel();const item=gallery[$('gallery').value];if(!item)return;recordStep('opened an example',{language:item.lang});source.value=item.src;$('language').value=item.lang;positions=Object.create(null);void libraryPanel?.opened({src:item.src},{record:false});edited();};
 }catch{/* Gallery is optional during local source development. */}
 
-workspace=mountWorkspace({getSnapshot:()=>({src:source.value,pos:positions}),onPreview:()=>{if(result)check();},onRestore:async value=>{aiUI?.cancel();publishing?.cancelLoad();publishing?.discardSnapshot();libraryPanel?.cancelLoad();loadRevision++;cid=null;source.value=value.src;positions=value.pos;$('language').value='';void libraryPanel?.opened(value,{record:false});check();},onLoad:async outcome=>{
+workspace=mountWorkspace({feedback:config.feedback,getSnapshot:()=>({src:source.value,pos:positions}),onPreview:()=>{if(result)check();},onRestore:async value=>{aiUI?.cancel();publishing?.cancelLoad();publishing?.discardSnapshot();libraryPanel?.cancelLoad();loadRevision++;cid=null;source.value=value.src;positions=value.pos;$('language').value='';void libraryPanel?.opened(value,{record:false});check();},onLoad:async outcome=>{
   const url=new URL(outcome.kind==='cid'?location.href:outcome.href);if(outcome.kind==='cid')url.hash=outcome.cid;
   location.hash=url.hash;
 }});
 
-publishing=mountPublishing({apptronBase:apptronPin.baseUrl,container:workspace.shell.drawer.body,getSnapshot:()=>({src:source.value,pos:positions}),onDetached:result=>void libraryPanel?.published(result),onLoad:async(value,savedCid)=>{
+publishing=mountPublishing({feedback:config.feedback,apptronBase:apptronPin.baseUrl,container:workspace.shell.drawer.body,getSnapshot:()=>({src:source.value,pos:positions}),onDetached:result=>void libraryPanel?.published(result),onLoad:async(value,savedCid)=>{
   aiUI?.cancel();void libraryPanel?.opened(value,savedCid?{kind:'cid',source:savedCid}:{record:false});
   loadRevision++;workspace.shell.drawer.dialog.close();workspace.opened();source.value=value.src;positions=value.pos;cid=savedCid;if(savedCid){const url=new URL(location.href);url.hash=savedCid;url.search='';history.replaceState(null,'',url);}$('language').value='';check();
 },onSaved:async(savedCid,_fingerprint,href)=>{cid=savedCid;history.replaceState(null,'',href);}});
@@ -122,7 +127,7 @@ try{
     source.value=doc.src;positions=doc.gripeline.pos;$('language').value=doc.gripeline.language;$('portable').checked=doc.gripeline.portable;
     $('status').textContent='Library revision loaded — press Check.';
   }});
-}catch(error){report('Library unavailable: '+error.message);}
+}catch(error){failed(error,'Opening the library');}
 if(libraryPanel&&initialOpened){void libraryPanel.opened(initialOpened.state,initialOpened.args);initialOpened=null;}
 if(new URLSearchParams(location.hash.slice(1)).has('hashbin_publish')){
   await publishing.published(location.hash);

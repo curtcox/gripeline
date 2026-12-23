@@ -138,6 +138,14 @@ jobs:
         working-directory: web
       - run: for browser in chromium firefox webkit; do BROWSER="$browser" node tests/browser/ai.mjs; done
         working-directory: web
+      - name: Fragment Kit contracts for problem reports, errors and layout
+        run: |
+          python3 -m http.server 8767 --bind 127.0.0.1 --directory ../site/_site >/dev/null 2>&1 &
+          npx playwright test --config vendor/fragment-kit-v0.12.0/testing/playwright.config.js problem-reports report-error mobile-layout --grep-invert save
+        env:
+          FRAGMENT_KIT_CONTRACT_CONFIG: testing-contract.config.mjs
+          FRAGMENT_KIT_BASE_URL: http://127.0.0.1:8767/editor/
+        working-directory: web
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

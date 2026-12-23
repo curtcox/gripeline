@@ -1,4 +1,4 @@
-import {HashBinStore,HashBinPanel,createConfig,bounded} from '../vendor/fragment-kit-v0.8.1/src/index.js';
+import {HashBinStore,HashBinPanel,createConfig,bounded} from '../vendor/fragment-kit-v0.12.0/src/index.js';
 import {unwrapDiagram,loadCID} from './cid.js';
 export const canonicalOrigin='https://gripeline.hashbin.page/';
 export function normalizeSnapshot(value) {
@@ -19,7 +19,7 @@ export function parseSnapshot(payload) {
 }
 export function createDiagramStore({config, ...options}) {
   const type={type:'gripeline',fileName:'pipeline.json',contentType:'application/json',normalize:normalizeSnapshot};
-  const loadSDK=options.loadSDK??(()=>import('../vendor/fragment-kit-v0.8.1/vendor/hashbin-sdk-v0.7.0.mjs'));
+  const loadSDK=options.loadSDK??(()=>import('../vendor/fragment-kit-v0.12.0/vendor/hashbin-sdk-v0.7.0.mjs'));
   const store=new HashBinStore({config,type,...options,loadSDK:async()=>{
     const sdk=await loadSDK();
     return{...sdk,HashBinClient:class extends sdk.HashBinClient{
@@ -30,8 +30,8 @@ export function createDiagramStore({config, ...options}) {
   store.load=async input=>unwrapDiagram(new TextDecoder('utf-8',{fatal:true}).decode(await loadCID(store.cid(input))));
   return store;
 }
-export function mountPublishing({container,getSnapshot,onLoad,onSaved,onDetached,apptronBase}) {
-  const config=createConfig({slug:'gripeline',name:'gripeline',storagePrefix:'gripeline',canonicalOrigin,recoveryOrigin:'https://curtcox.github.io/gripeline/editor/',repo:'curtcox/gripeline',docs:'https://curtcox.github.io/gripeline/spec.html',gallery:canonicalOrigin,documentType:'gripeline',maxBytes:1048576});
+export function mountPublishing({feedback,container,getSnapshot,onLoad,onSaved,onDetached,apptronBase}) {
+  const config=createConfig({slug:'gripeline',name:'gripeline',storagePrefix:'gripeline',canonicalOrigin,recoveryOrigin:'https://curtcox.github.io/gripeline/editor/',repo:'curtcox/gripeline',docs:'https://curtcox.github.io/gripeline/spec.html',gallery:canonicalOrigin,documentType:'gripeline',maxBytes:1048576,feedback});
   const store=createDiagramStore({config});
   let mode='diagram',pending=null;
   const apptronURL=cid=>{const url=new URL(apptronBase);url.hash=cid;return url.href;};
