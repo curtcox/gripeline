@@ -74,3 +74,10 @@ have flagged the findings in [todo/ARCHITECTURE.md](todo/ARCHITECTURE.md).
   - [ ] Add stdlib ast-based unit tests that enforce the AGENTS.md structural rules ^stdlib-structure-checks after:gl-attr-table,derived-sets,engine-lang-neutral
   - [ ] Add the chosen tools to make check and the pages.yml test job so a failure stops the deploy ^tools-adopt after:tools-decide,stdlib-structure-checks
   Plan and completion checks: todo/ARCHITECTURE.md, part B
+
+## Diagnostics
+
+- [ ] Fragment Kit releases "Report a problem" (its ^diag-kit) ^diag-ready who:fragmentkit #external
+- [ ] "Report a problem": send a diagnostic log through SubEtha ^diagnostics needs:tests who:claude after:diag-ready
+  Owner decisions 2026-12-22. An app sends a log only when the person agrees: they press "Report a problem", or accept the offer made after an error. They see exactly what will be sent first. Tokens, keys and message contents are always removed. Reports are encrypted on the sender's device; only the topic's owner, and agents the owner gives a read-only key, can read them. Everyone can report, signed in or not. An unpaid user can send 5 reports an hour and 20 a day from one device; a report sent in parts counts once.
+  Take it from the pinned Fragment Kit release, set this app's topic in its configuration (none in a fork until its owner sets one), and record this app's own steps and errors. Leave out what the person has written. Test that reporting works signed out, that planted secrets are removed, and that nothing is sent without agreement. Disclose it where the app says what it sends.
