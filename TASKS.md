@@ -1,6 +1,6 @@
 # gripeline: work
 
-The work list for this repository, in [Tasklines](https://github.com/curtcox/todo/blob/v0.1.0/docs/formats/tasklines.md):
+The work list for this repository, in [Tasklines](https://github.com/curtcox/todo/blob/v0.2.0/docs/formats/tasklines.md):
 the only record of what is outstanding. Plans for unfinished work are in [todo/](todo/README.md);
 completed records, decisions and verification evidence are in [docs/](docs/README.md).
 Agents: see "Work tracking" in [AGENTS.md](AGENTS.md).
