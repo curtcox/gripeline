@@ -381,6 +381,67 @@ class ShareLinks(unittest.TestCase):
             gl._lz_decompress(self.V1_SOURCE, limit=20)
 
 
+class Twins(unittest.TestCase):
+    """dot and modl are two spellings of one language: the same gl_* value gives the same result in both."""
+
+    # A two-command program with the attribute on one kind of element.
+    DOT = {
+        "node": 'digraph {{ a [label="echo hi", {key}="{value}"]; b [label="cat"]; a -> b }}',
+        "edge": 'digraph {{ a [label="echo hi"]; b [label="cat"]; a -> b [{key}="{value}"] }}',
+        "group": 'digraph {{ subgraph g {{ {key}="{value}"; a [label="echo hi"] }} b [label="cat"]; a -> b }}',
+        "graph": 'digraph {{ {key}="{value}"; a [label="echo hi"]; b [label="cat"]; a -> b }}',
+    }
+    MODL = {
+        "node": 'a square echo hi #gl {key}="{value}"\nb square cat\na -> b\n',
+        "edge": 'a square echo hi\nb square cat\na -> b #gl {key}="{value}"\n',
+        "group": '#gl begin g {key}="{value}"\na square echo hi\n#gl end\nb square cat\na -> b\n',
+        "graph": '#gl {key}="{value}"\na square echo hi\nb square cat\na -> b\n',
+    }
+    # Written as words in modl, not as key=value. An empty list of them is allowed.
+    WORDS = {"gl_requires": ("cat", "no/tool", ""), "gl_env": ("linux", "linux macos", "amiga", "")}
+
+    def outcome(self, source, lang):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / f"program.{lang}"
+            path.write_text(source, encoding="utf-8")
+            code, out, err = run_cli("build", str(path))
+        return code, sorted(set(re.findall(r"\[(E\d\d)\]", err))), out if code == 0 else None
+
+    def cases(self):
+        for kind, keys in gl.GL_VALUES.items():
+            for key, allowed in keys.items():
+                if key in self.WORDS:
+                    values = self.WORDS[key]
+                elif key == "gl_t256":
+                    values = ("true",)  # a bare word in modl, so it has no other value there
+                else:
+                    values = (*sorted(allowed or ("cat", "2")), "bogus", "")
+                for value in values:
+                    yield kind, key, value
+            yield kind, "gl_unheard_of", "x"
+
+    def test_every_attribute_and_value(self):
+        for kind, key, value in self.cases():
+            word = key.removeprefix("gl_")
+            if key in self.WORDS:
+                modl = self.MODL["graph"].replace('{key}="{value}"', f"{word} {value}".rstrip())
+            elif key == "gl_t256":
+                modl = self.MODL["graph"].replace('{key}="{value}"', word)
+            else:
+                modl = self.MODL[kind].format(key=word, value=value)
+            with self.subTest(kind=kind, key=key, value=value):
+                self.assertEqual(self.outcome(self.DOT[kind].format(key=key, value=value), "dot"),
+                                 self.outcome(modl, "modl"))
+
+    def test_a_refused_value_is_named(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "program.dot"
+            path.write_text("digraph { a [gl_role=bogus]; b; a -> b }", encoding="utf-8")
+            code, _, err = run_cli("check", str(path))
+        self.assertEqual(code, 65)
+        self.assertIn('[E10] node "a": invalid gl_role "bogus"', err)
+
+
 class LineSplitting(unittest.TestCase):
     def test_crlf_and_form_feed(self):
         m = gl.parse_modl("a square echo hi\r\nb square cat\r\na -> b\r\n")

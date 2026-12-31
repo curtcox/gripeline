@@ -200,6 +200,19 @@ ENVIRONMENTS = ("linux", "macos", "windows", "apptron")
 VALID_MAPPINGS = {"commands", "dataflow", "typed"}
 VALID_SHELLS = {"bash"}
 
+_NONEMPTY = None  # any text but the empty one
+_ANY = ()         # any text at all
+_FLAG = {"true", "false"}
+# What each gl_* attribute may hold, by the kind of element that carries it. Engine.check_values applies it
+# to both languages. modl's parser also refuses these as it reads, so that it can name the line.
+GL_VALUES = {
+    "node": {"gl_role": VALID_NODE_ROLES, "gl_name": _NONEMPTY, "gl_append": _FLAG, "gl_async": _FLAG, "gl_raw": _ANY},
+    "edge": {"gl_edge": VALID_EDGE_KINDS, "gl_stderr": _NONEMPTY, "gl_fd": _NONEMPTY, "gl_name": _NONEMPTY},
+    "group": {"gl_role": VALID_CLUSTER_ROLES, "gl_name": _NONEMPTY, "gl_loop": _NONEMPTY},
+    "graph": {"gl_mapping": VALID_MAPPINGS, "gl_prologue": _ANY, "gl_shell": VALID_SHELLS, "gl_t256": _FLAG,
+              "gl_requires": _ANY, "gl_env": _ANY},  # run_checks reads the words of these two
+}
+
 _VALID_SHELL_ID = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _VALID_MODL_ID = re.compile(r"^[A-Za-z0-9_:\-]+$")  # modl's isValidId
 
@@ -1330,9 +1343,40 @@ class Engine:
             cid = self.clusters[cid].parent
         return cid
 
+    def check_values(self):
+        """E10 for a gl_* attribute that is unknown or holds a value it can't, which is then ignored."""
+        def check(kind, name, attrs):
+            known, bad = GL_VALUES[kind], False
+            for key in [k for k in attrs if k.startswith("gl_")]:
+                value = attrs[key]
+                if key not in known:
+                    problem = f"unknown attribute {key}"
+                elif known[key] is _NONEMPTY and not value:
+                    problem = f"empty {key}"
+                elif known[key] and value not in known[key]:
+                    problem = f'invalid {key} "{value}" (expected {", ".join(sorted(known[key]))})'
+                else:
+                    continue
+                self.problems.append(("E10", f"[E10] {name}: {problem}"))
+                del attrs[key]
+                bad = True
+            return bad
+
+        check("graph", "graph", self.graph_attrs)
+        for cid, cl in self.clusters.items():
+            check("group", f'group "{cid}"', cl.attrs)
+        for nd in self.nodes.values():
+            if check("node", f'node "{nd.id}"', nd.attrs):
+                self.offending_nodes.add(nd.id)
+        for e in self.edges:
+            if check("edge", f"edge {e.tail} -> {e.head}", e.attrs) and e.pos:
+                self.offending_edges.add(e.pos)
+        self.mapping = self.graph_attrs.get("gl_mapping", "typed")
+
     def prepare(self):
         if self.prepared:
             return
+        self.check_values()
         if self.p.directed:
             self.resolve_roles()
             if self.mapping == "dataflow":

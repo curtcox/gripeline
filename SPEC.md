@@ -646,7 +646,7 @@ itself*.
 | E07  | a port refers to a fd only on a node that has one (no fds on file/value) | "`f:err` — file nodes have no fd 2" |
 | E08  | at most one capture target per value, no conflicting captures  | "value `v` captured by 2 commands" |
 | E09  | a node has at most one fd dup, and no dup competing with a redirect of the same fd | "fd dups on `x` are order-sensitive; use `gl_raw`" |
-| E10  | every `#gl` pragma in `modl` has known keys, valid values/ports, balanced blocks, and non-conflicting group ids | "unknown pragma key / invalid port / unbalanced `#gl begin`" |
+| E10  | every `gl_*` attribute is known for its kind of element and holds a valid value, in `dot` and `modl` alike; every `#gl` pragma has valid ports, balanced blocks, and non-conflicting group ids | "invalid gl_role `bogus` / unknown pragma key / unbalanced `#gl begin`" |
 | E11  | every `dashed` control edge in `modl` (Commands/Typed) has text `&&`, `\|\|`, `;`, or empty | "dashed edge has invalid control text (expected `&&`, `\|\|`, or `;`)" |
 | E12  | every shell variable or function name is a valid shell identifier (`[A-Za-z_][A-Za-z0-9_]*`) | "variable/function name `my-var` is not a valid shell identifier" |
 | E13  | every loop has a header (`gl_loop` / `loop=`), and every loop, subshell, group and function has at least one member | "loop `x` has no loop header" / "loop `each` has an empty body" |

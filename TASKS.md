@@ -52,8 +52,9 @@ its deviation from AGENTS.md in the same commit.
 Plan: [todo/ARCHITECTURE.md](todo/ARCHITECTURE.md), from the 2026-12-20 structure review.
 
 - [ ] Make vocabulary single-source and static checks front-end-neutral ^arch
-  - [ ] Validate gl_* attribute values on the Model for both front ends, so dot reports E10 like modl ^gl-validate
+  - [x] Validate gl_* attribute values on the Model for both front ends, so dot reports E10 like modl ^gl-validate done:2026-12-31
     Repro: digraph { a [gl_role=bogus]; b; a -> b } exits 0 and drops a; modl gives E10. Land ^twin-diagnostics first so it fails, then fix
+    Done 2026-12-31: GL_VALUES lists what each gl_* attribute may hold, and Engine.check_values applies it to both languages. An unknown attribute is E10 in dot too. The example in this note now exits 65.
   - [ ] Drive both front ends from one GL_ATTRS table; no gl_* literals outside it ^gl-attr-table after:gl-validate
   - [x] Derive LOOP_ROLES, control edge kinds, non-process roles and default fds from the base tables; replace inline copies ^derived-sets done:2026-12-31
     Done 2026-12-31: named role and edge-kind sets, CLUSTER_KINDS, CONTROL_OPERATORS, tail_fd() and head_fd() in gripeline.py; no inline copies are left. 1,737 comparisons of old and new output (every fixture as dot, modl and detected) are identical.
@@ -70,8 +71,9 @@ Tools for the build and release process (`make check`, `.github/workflows/pages.
 have flagged the findings in [todo/ARCHITECTURE.md](todo/ARCHITECTURE.md).
 
 - [ ] Add tools to the build and release process that flag structural problems ^arch-tools
-  - [ ] Add a stdlib differential test: every gl_* key, valid and invalid values, dot and modl give the same result ^twin-diagnostics
+  - [x] Add a stdlib differential test: every gl_* key, valid and invalid values, dot and modl give the same result ^twin-diagnostics done:2026-12-31
     Must fail on commit 8a945a4 (gl_role/gl_edge cases) before ^gl-validate lands
+    Done 2026-12-31: Twins in tests/test_units.py runs every gl_* key with valid, invalid and empty values (90 cases) in dot and modl. On 8a945a4 it fails in 24 of them, gl_role and gl_edge included.
   - [ ] Survey candidate analysis tools against the current tree and record what each flags ^tools-survey
     Hard rule 1 (stdlib only) binds the transpiler; say per tool whether CI-only use is compatible
   - [x] Choose which tools to adopt, whether CI may install non-stdlib tools, and whether each blocks the deploy ^tools-decide needs:decide who:curt after:tools-survey done:2026-12-31
