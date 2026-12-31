@@ -71,9 +71,10 @@ have flagged the findings in [todo/ARCHITECTURE.md](todo/ARCHITECTURE.md).
     Must fail on commit 8a945a4 (gl_role/gl_edge cases) before ^gl-validate lands
   - [ ] Survey candidate analysis tools against the current tree and record what each flags ^tools-survey
     Hard rule 1 (stdlib only) binds the transpiler; say per tool whether CI-only use is compatible
-  - [ ] Choose which tools to adopt, whether CI may install non-stdlib tools, and whether each blocks the deploy ^tools-decide needs:decide who:curt after:tools-survey
+  - [x] Choose which tools to adopt, whether CI may install non-stdlib tools, and whether each blocks the deploy ^tools-decide needs:decide who:curt after:tools-survey done:2026-12-31
+    Owner 2026-12-31 (asked in session): use the rule already chosen elsewhere. After the survey, adopt ESLint and jscpd at pinned versions plus custom scripts, as development tools only; baseline what exists today and fail the build only on new findings. Ask again only if the survey shows this does not fit. Here: the Python equivalents, in CI only, since the transpiler stays standard-library-only.
   - [ ] Add stdlib ast-based unit tests that enforce the AGENTS.md structural rules ^stdlib-structure-checks after:gl-attr-table,derived-sets,engine-lang-neutral
-  - [ ] Add the chosen tools to make check and the pages.yml test job so a failure stops the deploy ^tools-adopt after:tools-decide,stdlib-structure-checks
+  - [ ] Add the chosen tools to make check and the pages.yml test job so a failure stops the deploy ^tools-adopt after:tools-decide,tools-survey,stdlib-structure-checks
   Plan and completion checks: todo/ARCHITECTURE.md, part B
 
 ## Diagnostics
