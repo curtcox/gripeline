@@ -358,6 +358,28 @@ class ShareLinks(unittest.TestCase):
         with self.assertRaises(gl.GripError):
             gl.decode_share_link("https://modl.hashbin.page/#h1=!!!")
 
+    # Written by Fragment Kit 0.12.1's compress(): the source alone, a document with positions, and one without a src.
+    V1_SOURCE = "EQQwBAzgjgriBOBTMiDGALA9mAOsdAl2ILwbgAHt44B2ARpLAsgO6pgC0qV4rAfGNVcCA"
+    V1_DOCUMENT = ("N4IgZg9gTgtghgFxALhACzgZzQIwJYB2AtACZ5wDmUcMIANCAG4CmUmeEBKAjAwgJ4AHZihAwIJADb0QmKAGNRcAASYAjgFc4UZsuby0EZQB1"
+                   "0AS+WBeDcAAe6eMEcqzdt0B3ecqLz7KogD5lHHsZcSkUUEEITHCQOBQAbV4AJgBdAF8MoA")
+    V1_NO_SOURCE = "N4IgDg9gziBcwF8FA"
+
+    def test_v1_links(self):
+        src = 'a square echo "hé 😀"\nb square wc -c\na -> b\n'
+        for payload in (self.V1_SOURCE, self.V1_DOCUMENT):
+            for after in ("", "&mark=a,L2", "~P2PMFA-LINK1.abcdefghijklmnop"):
+                with self.subTest(payload=payload[:8], after=after):
+                    self.assertEqual(gl.decode_share_link(f"https://modl.hashbin.page/#v1.{payload}{after}"), src)
+
+    def test_bad_v1_links(self):
+        for payload in ("", "!!!", "abc", self.V1_SOURCE[:-9], self.V1_NO_SOURCE):
+            with self.subTest(payload=payload), self.assertRaisesRegex(gl.GripError, "#v1"):
+                gl.decode_share_link("https://modl.hashbin.page/#v1." + payload)
+
+    def test_v1_links_are_bounded(self):
+        with self.assertRaisesRegex(ValueError, "5 MiB"):
+            gl._lz_decompress(self.V1_SOURCE, limit=20)
+
 
 class LineSplitting(unittest.TestCase):
     def test_crlf_and_form_feed(self):

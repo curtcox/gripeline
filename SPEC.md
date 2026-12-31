@@ -1263,8 +1263,9 @@ changes to modl's own grammar.
 - **D4. Format detection.** `.modl` selects `modl`, `.dot`/`.gv` selects `dot`,
   and `--lang=modl|dot` overrides. Otherwise `gripeline` sniffs the first token:
   `strict`/`digraph`/`graph` selects `dot`, and anything else selects `modl`.
-  Inline share links (`https://modl.hashbin.page/#h1=…`) are decoded locally
-  from `base64url(JSON {src, pos})` and parsed as `modl` without network access
+  Inline share links are decoded locally and parsed without network access:
+  `#h1=…` holds `base64url(JSON {src, pos})`, and `#v1.…` holds lz-string's
+  URI-safe compression of a JSON string (the source) or of a document with `src`
   (256t CID links are refused with an explanation).
 
 - **D5. `modl` parse errors are fatal.** Although the modl editor skips invalid
@@ -1422,7 +1423,7 @@ process, network, or terminal I/O. The CLI uses this evaluation path.
 CLI input `-` reads source from stdin. CID inputs (bare, `t256:CID`, or an
 HTTP(S) link whose fragment is a CID) invoke `t256 load CID`; verification is
 performed by t256. A hashbin-diagram JSON envelope with version 1 is unwrapped.
-Inline `#h1=` links remain supported, without t256. URL inputs now sniff source
+Inline `#h1=` and `#v1.` links are supported, without t256. URL inputs now sniff source
 language, allowing dot as well as modl links; `--lang` overrides detection.
 Bare valid CIDs always go through verified loading, even if a same-named file
 exists in the current directory. Use an explicit path such as `./CID` to read

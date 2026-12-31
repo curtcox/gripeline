@@ -2383,9 +2383,77 @@ def is_url_arg(arg: str) -> bool:
     return arg.startswith(("http://", "https://"))
 
 
+_LZ_ALPHABET = {c: i for i, c in enumerate(
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-$")}
+_SHARE_LIMIT = 5 * 1024 * 1024
+
+
+def _lz_decompress(packed: str, limit: int = _SHARE_LIMIT) -> str:
+    """Undo lz-string 1.5.0's compressToEncodedURIComponent (Pieroxy, MIT), which `#v1.` links use."""
+    codes = [_LZ_ALPHABET.get(c, -1) for c in packed.replace(" ", "+")]
+    if not codes or min(codes) < 0:
+        raise ValueError("not a compressed link")
+    pos, end = 0, 6 * len(codes)
+
+    def bits(count: int) -> int:
+        nonlocal pos
+        value = 0
+        for p in range(count):
+            if pos >= end:
+                raise ValueError("the link is cut short")
+            value |= (codes[pos // 6] >> (5 - pos % 6) & 1) << p
+            pos += 1
+        return value
+
+    kind = bits(2)
+    if kind == 2:
+        return ""
+    if kind == 3:
+        raise ValueError("not a compressed link")
+    w = chr(bits(16 if kind else 8))
+    # Entries 0 to 2 are the markers for a new 8-bit character, a new 16-bit character and the end.
+    words, out, size = ["", "", "", w], [w], 1
+    room, width = 4, 3
+    while True:
+        code = bits(width)
+        if code == 2:
+            # lz-string counts in UTF-16 code units, so characters beyond U+FFFF arrive as two.
+            return "".join(out).encode("utf-16-le", "surrogatepass").decode("utf-16-le")
+        if code < 2:
+            words.append(chr(bits(16 if code else 8)))
+            code = len(words) - 1
+            room -= 1
+            if not room:
+                room, width = 1 << width, width + 1
+        if code > len(words):
+            raise ValueError("not a compressed link")
+        entry = words[code] if code < len(words) else w + w[0]
+        size += len(entry)
+        if size > limit:
+            raise ValueError("the program is over 5 MiB")
+        out.append(entry)
+        words.append(w + entry[0])
+        w = entry
+        room -= 1
+        if not room:
+            room, width = 1 << width, width + 1
+
+
 def decode_share_link(url: str) -> str:
     parsed = urllib.parse.urlparse(url)
     frag = parsed.fragment
+    if frag.startswith("v1."):
+        # The fleet's shared form: the source as a JSON string, or a document with a `src`.
+        # modl's review marks follow a "&", and a link signature follows a "~".
+        try:
+            data = json.loads(_lz_decompress(re.split("[&~]", frag[3:], maxsplit=1)[0]))
+        except ValueError as e:
+            raise GripError(f"invalid #v1. share link payload: {e}")
+        if isinstance(data, dict):
+            data = data.get("src")
+        if isinstance(data, str):
+            return data
+        raise GripError("invalid #v1. share link: missing 'src' field")
     if frag.startswith("h1="):
         b64 = frag[3:].split("&", 1)[0]
         try:

@@ -44,7 +44,7 @@ Status: working transpiler for both `dot` and `modl`.
 ./gripeline build foo.dot     # or foo.modl — print transpiled bash to stdout
 ./gripeline run   foo.modl    # transpile then exec under bash
 ./gripeline check foo.modl    # §9 static check only (exit 0, or 65 if not executable)
-./gripeline run   'https://modl.hashbin.page/#h1=...'   # run a modl share link directly
+./gripeline run   'https://modl.hashbin.page/#v1.…'   # run a modl share link directly (or #h1=…)
 ```
 
 `--strict` and `--infer-style` are unsupported and report a CLI error (exit 2).
