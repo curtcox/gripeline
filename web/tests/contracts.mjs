@@ -46,12 +46,15 @@ test('oversized referenced content is rejected before a network fetch',async()=>
 test('environment declarations and missing tools determine available targets',async()=>{
   const {classifyEnvironments}=await import('../src/environments.js');
   const inventory={common:['printf','cat','t256'],environments:{linux:['python3'],macos:['python3'],windows:['py'],apptron:['python3']}};
-  let targets=classifyEnvironments({commands:['printf'],requires:['jq'],environments:['linux','apptron'],problems:[]},inventory,{apptronReady:true});
+  const known_environments=Object.keys(inventory.environments);
+  let targets=classifyEnvironments({known_environments,commands:['printf'],requires:['jq'],environments:['linux','apptron'],problems:[]},inventory);
   assert.equal(targets.linux.status,'needs');assert.deepEqual(targets.linux.missing,['jq']);
   assert.equal(targets.apptron.status,'needs');assert.equal(targets.windows.status,'unsupported');
-  targets=classifyEnvironments({commands:['t256'],problems:[]},inventory,{apptronReady:true});
+  targets=classifyEnvironments({known_environments,commands:['t256'],problems:[]},inventory);
   assert.equal(targets.apptron.status,'runs');
-  targets=classifyEnvironments({problems:[{code:'E02'}]},inventory,{apptronReady:true});
+  targets=classifyEnvironments({known_environments,commands:['t256'],problems:[]},inventory,{apptron:'Not here yet'});
+  assert.deepEqual([targets.apptron.status,targets.apptron.reason,targets.linux.status],['unsupported','Not here yet','runs']);
+  targets=classifyEnvironments({known_environments,problems:[{code:'E02'}]},inventory);
   assert.ok(Object.values(targets).every(target=>target.status==='unsupported'));
 });
 test('Apptron is enabled only for the pinned manifest and overlay',async()=>{

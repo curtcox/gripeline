@@ -180,12 +180,23 @@ MODL_STYLE_KINDS = {
     "dashed": "control",
 }
 
-VALID_NODE_ROLES = {
-    "program", "file", "stream", "value", "op", "coproc",
-    "for", "while", "until", "if", "function", "subshell", "group",
-}
-VALID_CLUSTER_ROLES = {"subshell", "group", "function", "for", "while", "until"}
-VALID_EDGE_KINDS = {"pipe", "seq", "and", "or", "redirect"}
+# Roles and edge kinds. Each named subset is declared once and the valid sets are
+# built from them, so a new role or kind reaches every check that uses its group.
+LOOP_ROLES = ("for", "while", "until")
+COMMAND_ROLES = ("program", "op")                       # runs its own text
+PROCESS_ROLES = (*COMMAND_ROLES, "coproc", "stream")    # has fds to redirect
+NONPROCESS_ROLES = ("file", "value")                    # has none
+UNIT_ROLES = (*PROCESS_ROLES, "value")                  # emitted as a unit of its scope
+CLUSTER_KINDS = {"subshell": "subshell", "group": "group", "function": "function",
+                 **dict.fromkeys(LOOP_ROLES, "loop")}   # cluster role -> kind
+VALID_CLUSTER_ROLES = set(CLUSTER_KINDS)
+VALID_NODE_ROLES = {*PROCESS_ROLES, *NONPROCESS_ROLES, "if", *VALID_CLUSTER_ROLES}
+CONTROL_OPERATORS = {"&&": "and", "||": "or", ";": "seq", "": "seq"}  # edge text -> kind
+CONTROL_EDGE_KINDS = tuple(dict.fromkeys(CONTROL_OPERATORS.values()))
+VALID_EDGE_KINDS = {"pipe", "redirect", *CONTROL_EDGE_KINDS}
+DEFAULT_TAIL_FD, DEFAULT_HEAD_FD = 1, 0                 # an edge joins stdout to stdin
+# Where a diagram can run. gripeline_api reports it and the editor lists these.
+ENVIRONMENTS = ("linux", "macos", "windows", "apptron")
 VALID_MAPPINGS = {"commands", "dataflow", "typed"}
 VALID_SHELLS = {"bash"}
 
@@ -820,7 +831,7 @@ class ModlParser:
                 self.scope_stack.pop()
                 if cl_id and cl_id in self.clusters:
                     cl = self.clusters[cl_id]
-                    if cl.attrs.get("gl_role") in ("for", "while", "until") \
+                    if cl.attrs.get("gl_role") in LOOP_ROLES \
                             and "gl_loop" not in cl.attrs and cl_id in self._standin_text:
                         cl.attrs["gl_loop"] = self._standin_text[cl_id]
             return
@@ -885,7 +896,7 @@ class ModlParser:
                 else:
                     self.add_e10(f'line {lineno}: unknown block pragma key "{k}"')
 
-            if cl.attrs.get("gl_role") in ("for", "while", "until") \
+            if cl.attrs.get("gl_role") in LOOP_ROLES \
                     and "gl_loop" not in cl.attrs and cid in self._standin_text:
                 cl.attrs["gl_loop"] = self._standin_text[cid]
 
@@ -978,7 +989,7 @@ class ModlParser:
                 text = self.nodes[cid].attrs.get("label", "") if cid in self.nodes else ""
                 role = next((v for k,v in self._pragma_pairs(pragma_body, lineno) if k == "role"), None)
                 if role is None:
-                    role = text.split()[0] if text.split() and text.split()[0] in ("for", "while", "until") else "group"
+                    role = text.split()[0] if text.split() and text.split()[0] in LOOP_ROLES else "group"
                 body = f"begin {json.dumps(cid)} role={role}"
                 extra = [(k,v) for k,v in self._pragma_pairs(pragma_body, lineno) if k != "role"]
                 body += "".join(f" {k}={json.dumps(v)}" for k,v in extra)
@@ -1009,7 +1020,7 @@ class ModlParser:
             self.add_e10(f'line {nd.pos}: #gl node "{nid}" names a node that is not in the diagram')
 
         for cid, text in self._standin_text.items():
-            if text and cid in self.clusters and self.clusters[cid].attrs.get("gl_role") not in ("for", "while", "until"):
+            if text and cid in self.clusters and self.clusters[cid].attrs.get("gl_role") not in LOOP_ROLES:
                 ln = self.clusters[cid].pos
                 self._lints.append((ln, f'line {ln}: warning: text on block "{cid}" is display-only'))
 
@@ -1103,7 +1114,7 @@ class ModlParser:
             if raw_text is not None:
                 self._standin_text[nid] = raw_text
                 cl = self.clusters[nid]
-                if cl.attrs.get("gl_role") in ("for", "while", "until") and "gl_loop" not in cl.attrs:
+                if cl.attrs.get("gl_role") in LOOP_ROLES and "gl_loop" not in cl.attrs:
                     cl.attrs["gl_loop"] = raw_text
             if pairs:
                 self.apply_node_pragmas(None, nid, pairs, lineno)
@@ -1237,6 +1248,18 @@ def port_to_fd(port):
     return None
 
 
+def tail_fd(edge):
+    """The fd an edge leaves by: stdout unless its port says otherwise."""
+    fd = port_to_fd(edge.tail_port)
+    return DEFAULT_TAIL_FD if fd is None else fd
+
+
+def head_fd(edge):
+    """The fd an edge enters by: stdin unless its port says otherwise."""
+    fd = port_to_fd(edge.head_port)
+    return DEFAULT_HEAD_FD if fd is None else fd
+
+
 # ==========================================================================
 # Engine: roles, checks, emission
 # ==========================================================================
@@ -1293,29 +1316,14 @@ class Engine:
         if style and self.model.line_styles.get(style) == "control":
             if self.mapping != "dataflow":
                 txt = e.attrs.get("modl_text", e.attrs.get("label", "")).strip()
-                if txt == "&&":
-                    return "and"
-                if txt == "||":
-                    return "or"
-                if txt in ("", ";"):
-                    return "seq"
-                return "invalid_control"
+                return CONTROL_OPERATORS.get(txt, "invalid_control")
         return None
 
     def cluster_kind(self, cid):
         cl = self.clusters[cid]
         if cl.attrs.get("gl_loop"):
             return "loop"
-        r = cl.attrs.get("gl_role")
-        if r == "function":
-            return "function"
-        if r == "subshell":
-            return "subshell"
-        if r == "group":
-            return "group"
-        if r in ("for", "while", "until"):
-            return "loop"
-        return "transparent"
+        return CLUSTER_KINDS.get(cl.attrs.get("gl_role"), "transparent")
 
     def effective_scope(self, cid):
         while cid is not None and self.cluster_kind(cid) == "transparent":
@@ -1364,12 +1372,12 @@ class Engine:
             if not re.fullmatch(r'[a-zA-Z0-9_+.-]+', tool):
                 self.problems.append(('E10', '[E10] invalid required tool ' + repr(tool)))
         for environment in self.graph_attrs.get('gl_env', '').split():
-            if environment not in ('linux', 'macos', 'windows', 'apptron'):
+            if environment not in ENVIRONMENTS:
                 self.problems.append(('E10', '[E10] unknown environment ' + repr(environment)))
 
         # E02: program node with empty operation text
         for nd in self.nodes.values():
-            if nd.role in ("program", "op") and "gl_raw" not in nd.attrs:
+            if nd.role in COMMAND_ROLES and "gl_raw" not in nd.attrs:
                 if "label" in nd.attrs and nd.attrs["label"].strip() == "":
                     self.problems.append(("E02",
                         f'[E02] node "{nd.id}" has no operation (empty label)'))
@@ -1399,7 +1407,7 @@ class Engine:
                 if e.pos:
                     self.offending_edges.add(e.pos)
                 continue
-            if ge in ("seq", "and", "or"):
+            if ge in CONTROL_EDGE_KINDS:
                 ctrl_adj.setdefault(e.tail, []).append(e.head)
                 ctrl_adj.setdefault(e.head, [])
                 continue
@@ -1407,7 +1415,7 @@ class Engine:
             for who, port in ((e.tail, e.tail_port), (e.head, e.head_port)):
                 if port is not None and port_to_fd(port) is not None:
                     r = self.endpoint_role(who)
-                    if r in ("file", "value"):
+                    if r in NONPROCESS_ROLES:
                         self.problems.append(("E07",
                             f'[E07] "{who}:{port}" — file nodes have no fd {port_to_fd(port)}'))
                         self.offending_nodes.add(who)
@@ -1431,9 +1439,7 @@ class Engine:
             if te == "file":  # read redirect
                 continue
             if he == "file":  # write redirect
-                fd = port_to_fd(e.tail_port)
-                fd = 1 if fd is None else fd
-                redir_fd.setdefault(e.tail, set()).add(fd)
+                redir_fd.setdefault(e.tail, set()).add(tail_fd(e))
                 continue
             if e.tail == e.head:  # dup
                 s = port_to_fd(e.tail_port)
@@ -1443,8 +1449,7 @@ class Engine:
                 continue
             # proc -> proc : pipe (or fd routing)
             data_edges.append((e.tail, e.head))
-            hfd = port_to_fd(e.head_port)
-            hfd = 0 if hfd is None else hfd
+            hfd = head_fd(e)
             if self.endpoint_role(e.head) == "op":
                 continue
             fd_inputs[(e.head, hfd)] = fd_inputs.get((e.head, hfd), 0) + 1
@@ -1460,11 +1465,10 @@ class Engine:
         for edge in self.edges:
             if self.edge_kind(edge) is not None or edge.tail == edge.head:
                 continue
-            if self.endpoint_role(edge.tail) in ("file", "value") or self.endpoint_role(edge.head) in ("file", "value"):
+            if self.endpoint_role(edge.tail) in NONPROCESS_ROLES or self.endpoint_role(edge.head) in NONPROCESS_ROLES:
                 continue
-            tf, hf = port_to_fd(edge.tail_port), port_to_fd(edge.head_port)
-            tf, hf = 1 if tf is None else tf, 0 if hf is None else hf
-            if (tf, hf) == (1, 0):
+            tf, hf = tail_fd(edge), head_fd(edge)
+            if (tf, hf) == (DEFAULT_TAIL_FD, DEFAULT_HEAD_FD):
                 normal.append(edge)
                 routing_uf.union(edge.tail, edge.head)
             else:
@@ -1524,7 +1528,7 @@ class Engine:
             cset = set(cyc)
             self.offending_nodes.update(cset)
             for e in self.edges:
-                if e.tail in cset and e.head in cset and self.edge_kind(e) in ("seq", "and", "or"):
+                if e.tail in cset and e.head in cset and self.edge_kind(e) in CONTROL_EDGE_KINDS:
                     if e.pos:
                         self.offending_edges.add(e.pos)
 
@@ -1541,7 +1545,7 @@ class Engine:
             cset = set(dcyc)
             self.offending_nodes.update(cset)
             for e in self.edges:
-                if e.tail in cset and e.head in cset and self.edge_kind(e) not in ("seq", "and", "or"):
+                if e.tail in cset and e.head in cset and self.edge_kind(e) not in CONTROL_EDGE_KINDS:
                     if e.pos:
                         self.offending_edges.add(e.pos)
 
@@ -1581,7 +1585,7 @@ class Engine:
                     f'[E13] {loc}loop "{cid}" has no loop header (set loop="for x in ..." / gl_loop)'))
                 self.offending_nodes.add(cid)
             has_body = any(
-                nd.role in self.UNIT_ROLES and self.effective_scope(nd.cluster) == cid
+                nd.role in UNIT_ROLES and self.effective_scope(nd.cluster) == cid
                 for nd in self.nodes.values()
             ) or any(
                 self.cluster_kind(c.id) in self.UNIT_CLUSTER_KINDS
@@ -1625,7 +1629,6 @@ class Engine:
 
     def endpoint_role(self, name):
         if name in self.clusters:
-            k = self.cluster_kind(name)
             return "cluster"
         nd = self.nodes.get(name)
         if nd is None:
@@ -1807,7 +1810,6 @@ class Engine:
 
     # ----- per-scope emission -----
     # ----- edge scoping -----
-    UNIT_ROLES = ("program", "op", "value", "coproc", "stream")
     UNIT_CLUSTER_KINDS = ("loop", "subshell", "group")
     _NOT_A_UNIT = object()
 
@@ -1818,7 +1820,7 @@ class Engine:
         if name in self.clusters:
             return self.effective_scope(self.clusters[name].parent)
         nd = self.nodes.get(name)
-        if nd is None or nd.role not in self.UNIT_ROLES:
+        if nd is None or nd.role not in UNIT_ROLES:
             return self._NOT_A_UNIT
         return self.effective_scope(nd.cluster)
 
@@ -1881,7 +1883,7 @@ class Engine:
         # unit set: program/op/value/coproc/stream nodes + loop/subshell/group clusters
         units = {}  # id -> ('node'|'cluster')
         for nd in nodes:
-            if nd.role in ("program", "op", "value", "coproc", "stream"):
+            if nd.role in UNIT_ROLES:
                 units[nd.id] = "node"
         for c in child_clusters:
             units[c.id] = "cluster"
@@ -1929,27 +1931,27 @@ class Engine:
                 name = e.attrs.get("gl_name") or self.nodes[e.head].attrs.get("gl_name") or e.head
                 captures[e.head] = (e.tail, name)
                 continue
-            if te == "file" and he in ("program", "op", "coproc", "stream", "cluster"):
-                fd = port_to_fd(e.head_port)
+            if te == "file" and he in (*PROCESS_ROLES, "cluster"):
+                fd = head_fd(e)
                 path = self.file_path(e.tail)
                 if he == "cluster":
                     loop_stdin[e.head] = path
                 else:
-                    pre = "" if fd in (0, None) else str(fd)
+                    pre = "" if fd == DEFAULT_HEAD_FD else str(fd)
                     reads[e.head].append(f"{pre}< {path}")
                 continue
-            if he == "file" and te in ("program", "op", "coproc", "stream", "cluster"):
-                fd = port_to_fd(e.tail_port)
+            if he == "file" and te in (*PROCESS_ROLES, "cluster"):
+                fd = tail_fd(e)
                 path = self.file_path(e.head)
                 fnode = self.nodes[e.head]
                 app = fnode.attrs.get("gl_append") == "true"
                 opstr = ">>" if app else ">"
-                if fd in (1, None):
+                if fd == DEFAULT_TAIL_FD:
                     writes[e.tail].append(f"{opstr} {path}")
                 else:
                     writes[e.tail].append(f"{fd}{opstr} {path}")
                 continue
-            if e.tail == e.head and te in ("program", "op"):
+            if e.tail == e.head and te in COMMAND_ROLES:
                 s = port_to_fd(e.tail_port)
                 d = port_to_fd(e.head_port)
                 if s is not None and d is not None:
@@ -1957,10 +1959,8 @@ class Engine:
                 continue
             # pipe / fd routing between distinct proc-ish units
             if e.tail in units and e.head in units:
-                tfd, hfd = port_to_fd(e.tail_port), port_to_fd(e.head_port)
-                tfd = 1 if tfd is None else tfd
-                hfd = 0 if hfd is None else hfd
-                if (tfd, hfd) != (1, 0):
+                tfd, hfd = tail_fd(e), head_fd(e)
+                if (tfd, hfd) != (DEFAULT_TAIL_FD, DEFAULT_HEAD_FD):
                     routes.append((e.tail, e.head, tfd, hfd))
                     embedded.add(e.head if hfd == 0 else e.tail)
                     continue
@@ -2371,10 +2371,12 @@ def gripeline_api(src: str, lang: str | None = None, *, portable: bool = False) 
         return dict(lang=resolved, bash='' if problems else engine.transpile(),
                     problems=details, warnings=warnings, marks=marks,
                     commands=commands, cids=engine.cids, requires=engine.graph_attrs.get('gl_requires', '').split(),
-                    environments=engine.graph_attrs.get('gl_env', '').split())
+                    environments=engine.graph_attrs.get('gl_env', '').split(),
+                    known_environments=list(ENVIRONMENTS))
     except GripError as error:
         return dict(lang=resolved, bash='', problems=[dict(code='parse', message=str(error), line=None, node=None)],
-                    warnings=[], marks=[], commands=[], cids=[], requires=[], environments=[])
+                    warnings=[], marks=[], commands=[], cids=[], requires=[], environments=[],
+                    known_environments=list(ENVIRONMENTS))
 
 
 def is_url_arg(arg: str) -> bool:

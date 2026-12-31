@@ -285,6 +285,36 @@ class Annotate(unittest.TestCase):
             self.assertIn("x red", Path(d, "l.annotated.modl").read_text().splitlines())
 
 
+class Vocabulary(unittest.TestCase):
+    """Lists the editor also needs, held to the one in gripeline.py."""
+
+    def setUp(self):
+        self.inventory = json.loads((ROOT.parent / "web/portable-tools.json").read_text(encoding="utf-8"))
+
+    def test_the_tool_inventory_covers_every_environment(self):
+        self.assertEqual(tuple(self.inventory["environments"]), gl.ENVIRONMENTS)
+        self.assertEqual(set(self.inventory["common"]), gl.PORTABLE_TOOLS)
+
+    def test_the_editor_offers_known_environments_and_names_none_itself(self):
+        page = (ROOT.parent / "web/index.html").read_text(encoding="utf-8")
+        offered = re.findall(r'value="([^"]*)"', page.split('id="run-environment"')[1].split("</select>")[0])
+        self.assertTrue(offered)
+        self.assertLessEqual(set(offered), set(gl.ENVIRONMENTS))
+        script = (ROOT.parent / "web/src/environments.js").read_text(encoding="utf-8")
+        for name in gl.ENVIRONMENTS:
+            self.assertNotIn(f"'{name}'", script)
+
+    def test_the_api_reports_every_environment(self):
+        for source in ("a square cat", "digraph {", ""):
+            self.assertEqual(gl.gripeline_api(source)["known_environments"], list(gl.ENVIRONMENTS))
+
+    def test_named_subsets_are_valid(self):
+        for name in ("LOOP_ROLES", "COMMAND_ROLES", "PROCESS_ROLES", "NONPROCESS_ROLES", "UNIT_ROLES"):
+            self.assertLessEqual(set(getattr(gl, name)), gl.VALID_NODE_ROLES, name)
+        self.assertLessEqual(set(gl.LOOP_ROLES), gl.VALID_CLUSTER_ROLES)
+        self.assertEqual(sorted(gl.VALID_EDGE_KINDS), ["and", "or", "pipe", "redirect", "seq"])
+
+
 class DetectLang(unittest.TestCase):
     def test_extension_and_override(self):
         self.assertEqual(gl.detect_lang("x.modl", "digraph {}"), "modl")

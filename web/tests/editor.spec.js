@@ -58,6 +58,15 @@ test('native modl shapes, styles, dragging and zoom work in the editor',async({p
   await expect(page.locator('#diagram svg > g')).not.toHaveAttribute('transform',before);
   expect(errors).toEqual([]);
 });
+test('a shared link keeps the language and the portable check',async({page})=>{
+  await page.goto('/editor/');await expect(page.locator('#status')).toContainText('Checked',{timeout:120000});
+  await page.locator('#language').selectOption('modl');await page.locator('#portable').uncheck();
+  await page.getByRole('button',{name:'Share link',exact:true}).click();
+  const href=await page.getByLabel('Share link',{exact:true}).inputValue(),link=new URL(href);
+  expect([link.searchParams.get('lang'),link.searchParams.get('portable')]).toEqual(['modl','0']);
+  await page.goto('about:blank');await page.goto(href);
+  await expect(page.locator('#language')).toHaveValue('modl');await expect(page.locator('#portable')).not.toBeChecked();
+});
 test('Fragment Kit shares source, renders QR and switches mobile panels',async({page})=>{
   await page.goto('/editor/');
   await expect(page.locator('#status')).toContainText('Checked');

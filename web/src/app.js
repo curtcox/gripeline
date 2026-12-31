@@ -6,17 +6,20 @@ if(aiCallback()) await new Promise(()=>{});
 import './domain-migration.js';
 import {mountPublishing} from './publishing.js';
 import {checkApptronRuntime} from './apptron-runtime.js';
-import {classifyEnvironments,nativeEnvironments} from './environments.js';
+import {classifyEnvironments} from './environments.js';
 import {mountWorkspace} from './workspace.js';
 import {renderDot} from './dot-render.js';
 import {renderModl} from './modl-render.js';
-import {shareLink,decode64,loadCID,unwrapDiagram} from './cid.js';
+import {decode64,loadCID,unwrapDiagram} from './cid.js';
 import {localCommand,download,apptronSnapshot,apptronLink} from './run-targets.js';
 const $=id=>document.getElementById(id), source=$('source');
 const [inventory,apptronPin]=await Promise.all(['portable-tools.json','apptron-runtime.json'].map(async path=>(await fetch(path)).json()));
 let aiUI=null,aiCatalog=[];
 let aiHold=new URL(location.href).searchParams.get('run')==='0';
-$('language').value=new URL(location.href).searchParams.get('lang')??'';$('portable').checked=new URL(location.href).searchParams.get('portable')!=='0';
+// A link carries the language and the portable check beside the diagram.
+function readSettings(){const query=new URL(location.href).searchParams;$('language').value=query.get('lang')??'';$('portable').checked=query.get('portable')!=='0';}
+const snapshot=()=>type.normalize({src:source.value,gripeline:{language:$('language').value,portable:$('portable').checked,pos:positions}});
+readSettings();
 let targets={},compilerSource=null,apptronState={ready:false,reason:'Checking Apptron availability…'};
 let workspace,publishing,libraryPanel=null,initialOpened=null,revision=0,loadRevision=0,timer,result=null,positions=Object.create(null),cid=null;
 const worker=new Worker(new URL('./transpile.js',import.meta.url),{type:'module'});
@@ -46,9 +49,9 @@ worker.onmessage=async({data})=>{
   }
 };
 function refreshTargets(){if(!result)return;
-  targets=classifyEnvironments(result,inventory,{apptronReady:apptronState.ready,apptronReason:apptronState.reason});
+  targets=classifyEnvironments(result,inventory,apptronState.ready?{}:{apptron:apptronState.reason});
   $('download-bash').disabled=!result.bash;
-  $('local').disabled=!result.bash||!nativeEnvironments.some(environment=>targets[environment].status!=='unsupported');
+  $('local').disabled=!result.bash||![...$('run-environment').options].some(({value})=>targets[value].status!=='unsupported');
   $('apptron').disabled=targets.apptron.status!=='runs';$('apptron').title=targets.apptron.reason||(targets.apptron.missing.length?'Additional VM tools required: '+targets.apptron.missing.join(', '):apptronState.reason);
   $('badges').replaceChildren();
   for(const [environment,target] of Object.entries(targets)){
@@ -58,7 +61,6 @@ function refreshTargets(){if(!result)return;
   }
 }
 void checkApptronRuntime(apptronPin).then(state=>{apptronState=state;refreshTargets();});
-$('share').onclick=async()=>{try{const url=shareLink(source.value,positions);history.replaceState(null,'',url);await navigator.clipboard.writeText(url);$('status').textContent='Share link copied';}catch(error){report(error.message);}};
 $('download-source').onclick=()=>download(source.value,'pipeline.'+(result?.lang||$('language').value||'modl'));
 $('download-bash').onclick=()=>{if(result?.bash)download(result.bash,'pipeline.sh');};
 const platform=(navigator.userAgentData?.platform||navigator.platform||'').toLowerCase();
@@ -101,9 +103,10 @@ try{
   $('gallery').onchange=()=>{aiUI?.cancel();const item=gallery[$('gallery').value];if(!item)return;recordStep('opened an example',{language:item.lang});source.value=item.src;$('language').value=item.lang;positions=Object.create(null);void libraryPanel?.opened({src:item.src},{record:false});edited();};
 }catch{/* Gallery is optional during local source development. */}
 
-workspace=mountWorkspace({feedback:config.feedback,getSnapshot:()=>({src:source.value,pos:positions}),onPreview:()=>{if(result)check();},onRestore:async value=>{aiUI?.cancel();publishing?.cancelLoad();publishing?.discardSnapshot();libraryPanel?.cancelLoad();loadRevision++;cid=null;source.value=value.src;positions=value.pos;$('language').value='';void libraryPanel?.opened(value,{record:false});check();},onLoad:async outcome=>{
-  const url=new URL(outcome.kind==='cid'?location.href:outcome.href);if(outcome.kind==='cid')url.hash=outcome.cid;
-  location.hash=url.hash;
+workspace=mountWorkspace({feedback:config.feedback,buildLink:()=>urlState.build(snapshot()),getSnapshot:()=>({src:source.value,pos:positions}),onPreview:()=>{if(result)check();},onRestore:async value=>{aiUI?.cancel();publishing?.cancelLoad();publishing?.discardSnapshot();libraryPanel?.cancelLoad();loadRevision++;cid=null;source.value=value.src;positions=value.pos;$('language').value='';void libraryPanel?.opened(value,{record:false});check();},onLoad:async outcome=>{
+  if(outcome.kind==='cid'){location.hash=outcome.cid;return;}
+  const link=new URL(outcome.href),here=new URL(location.href);here.search=link.search;history.replaceState(null,'',here);readSettings();
+  location.hash=link.hash;
 }});
 
 publishing=mountPublishing({feedback:config.feedback,apptronBase:apptronPin.baseUrl,container:workspace.shell.drawer.body,getSnapshot:()=>({src:source.value,pos:positions}),onDetached:result=>void libraryPanel?.published(result),onLoad:async(value,savedCid)=>{
@@ -112,7 +115,6 @@ publishing=mountPublishing({feedback:config.feedback,apptronBase:apptronPin.base
 },onSaved:async(savedCid,_fingerprint,href)=>{cid=savedCid;history.replaceState(null,'',href);}});
 
 const checkButton=document.createElement('button');checkButton.id='check-now';checkButton.textContent='Check';checkButton.onclick=()=>{aiHold=false;check();};workspace.shell.toolbar.prepend(checkButton);
-const snapshot=()=>type.normalize({src:source.value,gripeline:{language:$('language').value,portable:$('portable').checked,pos:positions}});
 aiUI=await mountClientAi({config,type,urlState,getSnapshot:snapshot,getFingerprint:()=>JSON.stringify(snapshot()),container:workspace.shell.drawer.body,toolbar:workspace.shell.toolbar,status:message=>$('status').textContent=message,onApply:doc=>{aiHold=true;clearTimeout(timer);publishing.cancelLoad();publishing.discardSnapshot();libraryPanel?.cancelLoad();loadRevision++;cid=null;invalidate();source.value=doc.src;workspace.saveDraft();void libraryPanel?.opened(doc,{record:false});$('status').textContent='Change accepted — press Check, then review the bash before running.';}});
 
 const chooser=createSampleChooser({ai:aiUI?.ai,catalog:aiCatalog,urlState:{build:doc=>urlState.build(doc,{run:false})},container:workspace.shell.drawer.body});

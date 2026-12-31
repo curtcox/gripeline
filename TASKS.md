@@ -43,8 +43,9 @@ its deviation from AGENTS.md in the same commit.
   §12.1.1, §5.2. `web/src/cid.js` and `loadHash` in `web/src/app.js`: a kit `#v1.` link fails as "Invalid CID".
 - [ ] Take the Apptron origins, the CLI review links' host and the 256t.us host from config, an environment variable or a flag ^configurable-hosts
   §3.2.1. `web/src/apptron-runtime.js`, `gripeline.py`, `web/src/cid.js`.
-- [ ] Share via `urlState.build(snapshot())`, so `lang` and `portable` survive ^share-settings
+- [x] Share via `urlState.build(snapshot())`, so `lang` and `portable` survive ^share-settings done:2026-12-31
   §5.1. `shareLink` clears the query.
+  Done 2026-12-31: Share and QR links are built with urlState.build(snapshot()), and a link opened by scanning sets the language and the portable check. Browser test: a shared link keeps the language and the portable check.
 
 ## Architecture
 
@@ -54,10 +55,12 @@ Plan: [todo/ARCHITECTURE.md](todo/ARCHITECTURE.md), from the 2026-12-20 structur
   - [ ] Validate gl_* attribute values on the Model for both front ends, so dot reports E10 like modl ^gl-validate
     Repro: digraph { a [gl_role=bogus]; b; a -> b } exits 0 and drops a; modl gives E10. Land ^twin-diagnostics first so it fails, then fix
   - [ ] Drive both front ends from one GL_ATTRS table; no gl_* literals outside it ^gl-attr-table after:gl-validate
-  - [ ] Derive LOOP_ROLES, control edge kinds, non-process roles and default fds from the base tables; replace inline copies ^derived-sets
+  - [x] Derive LOOP_ROLES, control edge kinds, non-process roles and default fds from the base tables; replace inline copies ^derived-sets done:2026-12-31
+    Done 2026-12-31: named role and edge-kind sets, CLUSTER_KINDS, CONTROL_OPERATORS, tail_fd() and head_fd() in gripeline.py; no inline copies are left. 1,737 comparisons of old and new output (every fixture as dot, modl and detected) are identical.
   - [ ] Run static checks from a registry tied to the SPEC §9 table, with one problem() helper ^check-registry after:derived-sets
   - [ ] Stop the Engine branching on model.lang and modl_text; front ends write normalized fields ^engine-lang-neutral after:gl-attr-table
-  - [ ] Define the execution environments once and give the editor the same list ^env-single-source
+  - [x] Define the execution environments once and give the editor the same list ^env-single-source done:2026-12-31
+    Done 2026-12-31: ENVIRONMENTS in gripeline.py; gripeline_api returns it as known_environments and the editor reads it there. Unit tests hold portable-tools.json, PORTABLE_TOOLS and the run dialog to it.
   - [ ] Add structural hard rules to AGENTS.md, each naming the check that enforces it ^agents-structure-rules after:gl-attr-table,derived-sets,check-registry,engine-lang-neutral,env-single-source
   Plan and completion checks: todo/ARCHITECTURE.md, part A
 

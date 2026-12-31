@@ -24,7 +24,7 @@ A review on 2026-12-20 found that the fixtures guard gripeline's *output* well b
    validation and message in `apply_node_pragmas`, `parse_edge_pragmas` and
    `handle_whole_line_pragma`. `gl_*` attribute names are bare string literals throughout
    (`gl_role` 13 times, `gl_name` 12, `gl_loop` 11).
-3. **Derived sets are retyped.** `("for", "while", "until")` appears inline about six times
+3. *Fixed 2026-12-31 (`^derived-sets`).* **Derived sets are retyped.** `("for", "while", "until")` appears inline about six times
    although it is a subset of `VALID_CLUSTER_ROLES`. `("seq", "and", "or")` and `("file", "value")`
    repeat the same way, and so do the default fds (tail 1, head 0; five copies of
    `x = 1 if x is None else x`). `cluster_kind` is an `if` ladder over data. `endpoint_role` assigns
@@ -34,7 +34,7 @@ A review on 2026-12-20 found that the fixtures guard gripeline's *output* well b
    check to its row in the SPEC §9 table.
 5. **The Engine branches on the front end.** It reads `model.lang == "modl"` and the modl-only
    attribute `modl_text` (`edge_kind`, the E11 and E13 messages).
-6. **The environment list is in two places.** `('linux', 'macos', 'windows', 'apptron')` is a
+6. *Fixed 2026-12-31 (`^env-single-source`).* **The environment list is in two places.** `('linux', 'macos', 'windows', 'apptron')` is a
    literal in `run_checks`, and `web/src/environments.js` keeps its own copy.
 7. **AGENTS.md has no structural rules**, so these patterns are not refused in review.
 

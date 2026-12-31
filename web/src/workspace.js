@@ -1,6 +1,6 @@
 import {createConfig,createShell,mountMobileTabs,createShareDialog,createQrDialog,OfflineClient,LocalDrafts,createStorage,showFailure} from '../vendor/fragment-kit-v0.12.1/src/index.js';
-import {shareLink,decode64,unwrapDiagram,parseCID} from './cid.js';
-export function mountWorkspace({feedback,getSnapshot,onLoad,onPreview,onRestore}) {
+import {decode64,unwrapDiagram,parseCID} from './cid.js';
+export function mountWorkspace({feedback,buildLink,getSnapshot,onLoad,onPreview,onRestore}) {
   const current=new URL(location.href);current.hash='';current.search='';current.pathname=current.pathname.replace(/index\.html$/,'');
   const config=createConfig({slug:'gripeline',name:'gripeline',storagePrefix:'gripeline',canonicalOrigin:'https://gripeline.hashbin.page/',recoveryOrigin:current.href,repo:'curtcox/gripeline',docs:'https://curtcox.github.io/gripeline/spec.html',gallery:current.href,documentType:'modl',maxBytes:1048576,feedback});
   const original=document.querySelector('body>header'),shell=createShell({config});
@@ -12,7 +12,7 @@ export function mountWorkspace({feedback,getSnapshot,onLoad,onPreview,onRestore}
   drafts.mount(shell.drawer.body,async value=>{drafts.opened();await onRestore(value);shell.draftStatus.textContent='Saved draft is unverified — review the visible bash before running';shell.drawer.dialog.close();});
   document.getElementById('draft-note').textContent='Saved drafts are unverified. Resuming loads visible source for checking and review; it never runs a pipeline. Explicit links always open their linked source.';
   const urlState={
-    build:doc=>{const href=shareLink(doc.src,doc.pos);return{href,long:href,fallback:href,qrCandidate:href};},
+    build:()=>{const{href}=buildLink();return{href,long:href,fallback:href,qrCandidate:href};},
     parse:href=>{const fragment=new URL(href).hash.slice(1);if(fragment.startsWith('h1='))return{kind:'source',doc:unwrapDiagram(new TextDecoder('utf-8',{fatal:true}).decode(decode64(fragment.slice(3).split('&')[0])))};return{kind:'cid',cid:parseCID(fragment).cid};},
   };
   const share=createShareDialog({urlState,getSnapshot});
