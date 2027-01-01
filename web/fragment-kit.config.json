@@ -8,6 +8,10 @@
   "docs": "https://curtcox.github.io/gripeline/spec.html",
   "gallery": "./",
   "documentType": "gripeline",
+  "apptronOrigins": [
+    "https://curtcox.github.io/apptron/",
+    "https://apptron.hashbin.page/"
+  ],
   "ai": {
     "deployments": {
       "https://gripeline.hashbin.page/": {

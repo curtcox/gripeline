@@ -1374,7 +1374,8 @@ whitespace outside shell quotes other than space/tab. Dataflow diagnostics
 and annotation refer to original source elements, never generated IDs.
 Annotation preserves source line endings and legal quoted line separators.
 
-`--annotate --link` writes a review URL to stderr on static-check failure,
+`--annotate --link` writes a review URL (on the modl editor that `GRIPELINE_MODL_URL`
+names, by default the public one) to stderr on static-check failure,
 without writing an annotated file. Its `&mark=...` fragment highlights node
 IDs and `L<number>` source lines, leaving source unchanged. Exit status remains
 65 and failed builds keep stdout empty. The modl editor retains full labels

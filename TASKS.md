@@ -41,8 +41,9 @@ its deviation from AGENTS.md in the same commit.
 
 - [ ] Read and write state through Fragment Kit's `createUrlState`, keeping `#h1=` as a legacy reader; use the kit's CID verification and `HashBinStore` ^fragment-kit
   §12.1.1, §5.2. `web/src/cid.js` and `loadHash` in `web/src/app.js`: a kit `#v1.` link fails as "Invalid CID".
-- [ ] Take the Apptron origins, the CLI review links' host and the 256t.us host from config, an environment variable or a flag ^configurable-hosts
+- [x] Take the Apptron origins, the CLI review links' host and the 256t.us host from config, an environment variable or a flag ^configurable-hosts done:2026-12-31
   §3.2.1. `web/src/apptron-runtime.js`, `gripeline.py`, `web/src/cid.js`.
+  Done 2026-12-31: the editor's 256t, HashBin, Apptron and AI hosts come from web/fragment-kit.config.json, and web/scripts/csp.mjs writes the security policy from them. Review links from the command line use GRIPELINE_MODL_URL when it is set.
 - [x] Share via `urlState.build(snapshot())`, so `lang` and `portable` survive ^share-settings done:2026-12-31
   §5.1. `shareLink` clears the query.
   Done 2026-12-31: Share and QR links are built with urlState.build(snapshot()), and a link opened by scanning sets the language and the portable check. Browser test: a shared link keeps the language and the portable check.

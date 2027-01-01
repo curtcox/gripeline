@@ -1,8 +1,9 @@
 import {createConfig,createShell,mountMobileTabs,createShareDialog,createQrDialog,OfflineClient,LocalDrafts,createStorage,showFailure} from '../vendor/fragment-kit-v0.12.1/src/index.js';
 import {decode64,unwrapDiagram,parseCID} from './cid.js';
+import {config as app} from './fragment-config.js';
 export function mountWorkspace({feedback,buildLink,getSnapshot,onLoad,onPreview,onRestore}) {
   const current=new URL(location.href);current.hash='';current.search='';current.pathname=current.pathname.replace(/index\.html$/,'');
-  const config=createConfig({slug:'gripeline',name:'gripeline',storagePrefix:'gripeline',canonicalOrigin:'https://gripeline.hashbin.page/',recoveryOrigin:current.href,repo:'curtcox/gripeline',docs:'https://curtcox.github.io/gripeline/spec.html',gallery:current.href,documentType:'modl',maxBytes:1048576,feedback});
+  const config=createConfig({slug:'gripeline',name:'gripeline',storagePrefix:'gripeline',canonicalOrigin:app.canonicalOrigin,recoveryOrigin:current.href,repo:app.repo,docs:app.docs,hashbin:app.hashbin,gallery:current.href,documentType:'modl',maxBytes:1048576,feedback});
   const original=document.querySelector('body>header'),shell=createShell({config});
   // The kit's bar stays one slim line and repeats the status; the editor's own actions have the row below it.
   const actionBar=document.createElement('div');actionBar.className='fk-compact action-bar';shell.toolbar.hidden=false;actionBar.append(shell.toolbar);shell.header.after(actionBar);

@@ -87,7 +87,8 @@ Modl supports native groups (`ID title {` / `}`), bracket ports
 (`a[err] -> b[3]`), and `double` stderr edges. `note`/`cylinder` are file
 shapes; `hex` remains supported. See SPEC §14.4 for compatibility details.
 Use `./gripeline check --annotate --link file.modl` to print a review link
-on stderr instead of writing an annotated copy. Whole-line `#gl` settings
+on stderr instead of writing an annotated copy. It opens in the public modl
+editor; set `GRIPELINE_MODL_URL` to use your own copy. Whole-line `#gl` settings
 always target the graph, even inside a block.
 
 ## Editor and portable execution

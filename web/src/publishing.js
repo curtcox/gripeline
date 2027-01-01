@@ -1,6 +1,7 @@
 import {HashBinStore,HashBinPanel,createConfig,bounded} from '../vendor/fragment-kit-v0.12.1/src/index.js';
 import {unwrapDiagram,loadCID} from './cid.js';
-export const canonicalOrigin='https://gripeline.hashbin.page/';
+import {config as app} from './fragment-config.js';
+export const canonicalOrigin=app.canonicalOrigin;
 export function normalizeSnapshot(value) {
   if(value?.kind==='apptron'){bounded(value.src,1048576);return{kind:'apptron',src:value.src};}
   const doc=unwrapDiagram(JSON.stringify(value));bounded(JSON.stringify(doc),1048576);return doc;
@@ -31,7 +32,7 @@ export function createDiagramStore({config, ...options}) {
   return store;
 }
 export function mountPublishing({feedback,container,getSnapshot,onLoad,onSaved,onDetached,apptronBase}) {
-  const config=createConfig({slug:'gripeline',name:'gripeline',storagePrefix:'gripeline',canonicalOrigin,recoveryOrigin:'https://curtcox.github.io/gripeline/editor/',repo:'curtcox/gripeline',docs:'https://curtcox.github.io/gripeline/spec.html',gallery:canonicalOrigin,documentType:'gripeline',maxBytes:1048576,feedback});
+  const config=createConfig({slug:'gripeline',name:'gripeline',storagePrefix:'gripeline',canonicalOrigin,recoveryOrigin:app.recoveryOrigin,repo:app.repo,docs:app.docs,gallery:canonicalOrigin,hashbin:app.hashbin,documentType:'gripeline',maxBytes:1048576,feedback});
   const store=createDiagramStore({config});
   let mode='diagram',pending=null;
   const apptronURL=cid=>{const url=new URL(apptronBase);url.hash=cid;return url.href;};
@@ -57,7 +58,7 @@ export function mountPublishing({feedback,container,getSnapshot,onLoad,onSaved,o
   const allowed=location.origin===new URL(canonicalOrigin).origin&&!!config.hashbinClientId;
   if(!allowed){
     panel.saveButton.disabled=true;
-    panel.status.textContent=location.origin!==new URL(canonicalOrigin).origin?'Save on gripeline.hashbin.page once its registration is complete.':'HashBin saving awaits app registration.';
+    panel.status.textContent=location.origin!==new URL(canonicalOrigin).origin?`Save on ${new URL(canonicalOrigin).hostname} once its registration is complete.`:'HashBin saving awaits app registration.';
   }
   panel.saveButton.onclick=()=>{mode='diagram';panel.openSave();};
   const snapshotButton=document.createElement('button');snapshotButton.textContent='Save Apptron snapshot';snapshotButton.id='snapshot-save';snapshotButton.hidden=true;snapshotButton.disabled=!allowed;container.append(snapshotButton);

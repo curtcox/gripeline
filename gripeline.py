@@ -14,6 +14,7 @@ CLI:
         --lang=dot|modl            override language detection
         --annotate[=out]           also write a diagnostic-annotated copy
         --link                     with --annotate, print a review URL to stderr
+                                   (GRIPELINE_MODL_URL names another modl editor)
         --strict, --infer-style   unsupported; report a CLI error (exit 2)
 """
 from __future__ import annotations
@@ -2513,7 +2514,16 @@ def decode_share_link(url: str) -> str:
 
 
 
-def encode_share_link(src: str, base_url: str = "https://modl.hashbin.page/") -> str:
+def modl_editor_url() -> str:
+    """The modl editor that review links open: GRIPELINE_MODL_URL, or the public one."""
+    value = os.environ.get('GRIPELINE_MODL_URL') or 'https://modl.hashbin.page/'
+    if not re.fullmatch(r'https?://[^\s?#]+/', value):
+        raise GripError('GRIPELINE_MODL_URL must be an http(s) address that ends in / and has no ? or #')
+    return value
+
+
+def encode_share_link(src: str, base_url: str | None = None) -> str:
+    base_url = base_url or modl_editor_url()
     payload = json.dumps({"src": src, "pos": {}}, separators=(",", ":")).encode("utf-8")
     b64 = base64.urlsafe_b64encode(payload).decode("ascii").rstrip("=")
     return f"{base_url}#h1={b64}"
@@ -2700,7 +2710,12 @@ def main(argv):
 
     if flags["annotate"] and flags["link"] and problems:
         marks = result["marks"]
-        print(encode_share_link(source) + "&mark=" + urllib.parse.quote(",".join(marks)), file=sys.stderr)
+        try:
+            link = encode_share_link(source)
+        except GripError as e:
+            print(f"gripeline: {e}", file=sys.stderr)
+            return 2
+        print(link + "&mark=" + urllib.parse.quote(",".join(marks)), file=sys.stderr)
     elif flags["annotate"] and problems:
         engine = Engine(parse_source(source, lang))
         engine.run_checks()

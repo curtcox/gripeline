@@ -1,4 +1,5 @@
 import {shareLink,loadCID,parseCID} from './cid.js';
+import {hosts} from './hosts.js';
 export function localCommand(src,pos={},cid=null) {
   const target=cid?'t256:'+parseCID(cid).cid:shareLink(src,pos);
   return `gripeline run "${target}"`;
@@ -26,8 +27,8 @@ export async function apptronSnapshot(src,lang,python,references=[]) {
   if(new TextEncoder().encode(snapshot).length>1048576)throw Error('Snapshot exceeds Apptron’s 1 MiB limit. Use a smaller dataset or configure a relay in Apptron.');
   return snapshot;
 }
-export async function apptronLink(snapshot,base='https://apptron.hashbin.page/') {
-  if(!['https://apptron.hashbin.page/','https://curtcox.github.io/apptron/'].includes(base))throw Error('Unknown Apptron origin');
+export async function apptronLink(snapshot,base,origins=hosts.apptron) {
+  if(!origins.includes(base))throw Error('Unknown Apptron origin');
   const {default:LZString}=await import('../vendor/lz-string.mjs');
   const url=base+'?compressed='+LZString.compressToEncodedURIComponent(snapshot);
   if(url.length>60000)throw Error('Snapshot link is too long. Save the snapshot to HashBin or download its .txtar file.');

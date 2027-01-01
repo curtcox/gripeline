@@ -26,7 +26,8 @@ test('snapshot is inert and survives Apptron compression',async()=>{
   assert.match(snapshot,/overlay: gallery\/gripeline/);
   assert.match(snapshot,/check pipeline.modl/);
   assert.doesNotMatch(snapshot,/^python3 gripeline.py run/m);
-  const link=await apptronLink(snapshot);
+  const link=await apptronLink(snapshot,'https://apptron.hashbin.page/');
+  await assert.rejects(apptronLink(snapshot,'https://untrusted.example/'),/Unknown Apptron origin/);
   assert.equal(LZString.decompressFromEncodedURIComponent(new URL(link).searchParams.get('compressed')),snapshot);
   await assert.rejects(apptronSnapshot('-- injected --','modl','python',[]),/delimiter/);
   await assert.rejects(apptronSnapshot('x'.repeat(1048576),'modl','python',[]),/1 MiB/);
@@ -99,4 +100,22 @@ test('publishing uses inert source and positions with no credential storage',asy
  assert.throws(()=>serializeSnapshot({src:'x',pos:{a:[1,Infinity]}}),/position/);
  const archive='# apptron snapshot v1\n-- file.txt --\ncontent\n';
  assert.deepEqual(parseSnapshot(serializeSnapshot({kind:'apptron',src:archive,diagram:snapshot})),{kind:'apptron',src:archive});
+});
+test('a fork sets its content host and Apptron sites in the config, and the security policy follows',async()=>{
+  const {readFileSync}=await import('node:fs'),read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
+  const {policy,withPolicy}=await import('../scripts/csp.mjs'),{hosts,hostsFrom}=await import('../src/hosts.js'),{checkApptronRuntime}=await import('../src/apptron-runtime.js');
+  const settings=JSON.parse(read('fragment-kit.config.json')),directives=JSON.parse(read('scripts/csp.json')),page=read('index.html');
+  assert.equal(withPolicy(page,policy(directives,settings)),page,'index.html is current: run node scripts/csp.mjs');
+  assert.equal(hosts.content,'https://256t.us/');
+  const fork={...settings,hashbin:{serviceBase:'https://hash.fork.example/',contentBase:'https://cid.fork.example/'},apptronOrigins:['https://fork.example/apptron/'],ai:{...settings.ai,deployments:{'https://fork.example/g/':{connection:'host',host:'https://ai.fork.example/v1/'}}}};
+  const text=policy(directives,fork);assert.doesNotMatch(text,/hashbin\.|256t\.us|curtcox|[{}]/);
+  assert.match(text,/connect-src 'self' https:\/\/cid\.fork\.example https:\/\/hash\.fork\.example https:\/\/fork\.example /);assert.match(text,/frame-src https:\/\/ai\.fork\.example(;|$)/);
+  const origins=hostsFrom(fork).apptron,pin={version:1,baseUrl:'https://fork.example/apptron/',commit:'a'.repeat(40),release:'r',manifestSha256:'b'.repeat(64),overlaySha256:'c'.repeat(64)};
+  let asked=0;const fetcher=async()=>{asked++;return new Response('',{status:404});};
+  await checkApptronRuntime(pin,{fetcher,origins});assert.equal(asked,1);await checkApptronRuntime(pin,{fetcher});assert.equal(asked,1,'another site\u2019s Apptron is never asked');
+  assert.deepEqual(hostsFrom({...settings,apptronOrigins:undefined}).apptron,[]);
+  for(const bad of ['http://fork.example/','https://fork.example/apptron','https://a:b@fork.example/'])assert.throws(()=>hostsFrom({...settings,apptronOrigins:[bad]}));
+  const data=new Uint8Array(70).fill(65),prefix=new Uint8Array(6);prefix[5]=70;const cid=encode64(prefix)+encode64(new Uint8Array(await crypto.subtle.digest('SHA-512',data))),previous=globalThis.fetch;let url;
+  try{globalThis.fetch=async value=>{url=value;return new Response(data);};await loadCID(cid,1048576,'https://cid.fork.example/');}finally{globalThis.fetch=previous;}
+  assert.equal(url,'https://cid.fork.example/'+cid);
 });

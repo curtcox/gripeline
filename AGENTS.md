@@ -247,17 +247,12 @@ From the first audit against the default branch on 2026-12-09. Each entry is bac
 this repository; rules not yet checked are listed separately. Remove an entry when it is fixed.
 
 - **§12.1.1, §5.2** The editor keeps its own URL and CID code (`web/src/cid.js`: base64url, CID
-  verification, a 256t.us fetch, and a private `#h1=` share format) instead of using Fragment Kit.
+  verification, a 256t fetch, and a private `#h1=` share format) instead of using Fragment Kit.
   `loadHash` (`web/src/app.js`) understands only `#h1=` and bare CIDs, so a kit `#v1.` link from
   another app fails as "Invalid CID". Plan: read and write through the kit's `createUrlState`, keeping
   `#h1=` as a legacy reader, and use the kit's CID verification and `HashBinStore`. Task: `^fragment-kit`.
-- **§3.2.1** Hosts are hard-coded where a fork cannot configure them:
-  - `web/src/apptron-runtime.js` accepts only the two first-party Apptron origins;
-  - the CLI review links in `gripeline.py` are fixed to `https://modl.hashbin.page/`;
-  - `web/src/cid.js` fetches `https://256t.us/` directly.
 
-  Plan: take these from config, an environment variable or a flag. Task: `^configurable-hosts`.
-- **§5.1** Share builds its link with `shareLink`, which clears the query, so the `lang` and `portable`
-  settings are dropped. Plan: share via `urlState.build(snapshot())`. Task: `^share-settings`.
+The editor's hosts are in `web/fragment-kit.config.json` (`hashbin`, `apptronOrigins`, `ai.deployments`).
+After changing them, run `node web/scripts/csp.mjs`; the security policy in `web/index.html` is generated.
 
 Not yet audited: §5.3, §6.2, §6.3, §7.1, §10.1 (an Apptron availability fetch runs on every page load), §11.

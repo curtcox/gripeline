@@ -1,0 +1,11 @@
+{
+  "default-src": "'self'",
+  "script-src": "'self' 'wasm-unsafe-eval'",
+  "style-src": "'self'",
+  "connect-src": "'self' {content} {service} {apptron} https://api.openai.com https://openrouter.ai https://api.anthropic.com https://generativelanguage.googleapis.com https://subetha.us",
+  "worker-src": "'self'",
+  "frame-src": "{ai}",
+  "img-src": "'self' data:",
+  "object-src": "'none'",
+  "base-uri": "'none'"
+}

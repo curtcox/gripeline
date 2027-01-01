@@ -1,3 +1,4 @@
+import {hosts} from './hosts.js';
 import {readResponse} from '../vendor/fragment-kit-v0.12.1/src/core/bytes.js';
 export const encode64 = bytes => { let s=''; for(const b of bytes)s+=String.fromCharCode(b); return btoa(s).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,''); };
 export const decode64 = text => Uint8Array.from(atob(text.replaceAll('-','+').replaceAll('_','/')+'='.repeat((4-text.length%4)%4)), c=>c.charCodeAt(0));
@@ -9,11 +10,11 @@ export function parseCID(reference) {
   if(encode64(payload)!==cid.slice(8)||payload.length!==(length<=64?length:64))throw Error('Invalid CID length or padding');
   return {cid,length,payload};
 }
-export async function loadCID(reference,maxBytes=1048576) {
+export async function loadCID(reference,maxBytes=1048576,contentBase=hosts.content) {
   const {cid,length,payload}=parseCID(reference);
   if(length>maxBytes)throw Error('CID content exceeds the editor byte limit');
   if(length<=64)return payload;
-  const response=await fetch('https://256t.us/'+cid);
+  const response=await fetch(contentBase+cid);
   if(!response.ok)throw Error('CID load failed: '+response.status);
   const data=await readResponse(response,Math.min(length,maxBytes));
   if(data.length!==length||encode64(new Uint8Array(await crypto.subtle.digest('SHA-512',data)))!==cid.slice(8))throw Error('CID verification failed');

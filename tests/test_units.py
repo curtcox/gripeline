@@ -24,6 +24,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent))
@@ -550,6 +551,21 @@ class ReviewRegressions(unittest.TestCase):
             self.assertIn('&mark=', link)
             self.assertEqual(gl.decode_share_link(link), original)
             self.assertFalse((Path(d)/'in.annotated.modl').exists())
+
+    def test_review_link_uses_the_configured_editor(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d)/'in.modl'
+            path.write_text('a hex in\nb hex out\na -> b\n')
+            with mock.patch.dict(os.environ, {'GRIPELINE_MODL_URL': 'https://fork.example/modl/'}):
+                code, out, err = run_cli('check', '--annotate', '--link', str(path))
+            self.assertEqual((code, out), (65, ''))
+            self.assertIn('https://fork.example/modl/#h1=', err)
+            self.assertNotIn('hashbin.page', err)
+            for bad in ('javascript:x/', 'https://fork.example', 'https://fork.example/?a=/'):
+                with mock.patch.dict(os.environ, {'GRIPELINE_MODL_URL': bad}):
+                    code, out, err = run_cli('check', '--annotate', '--link', str(path))
+                self.assertEqual((code, out), (2, ''), bad)
+                self.assertIn('GRIPELINE_MODL_URL', err)
 
     def test_annotation_line_endings(self):
         src = 'x square "a\fb"\r\ny hex g\r\nz hex h\r\ny -> z\r\n'
